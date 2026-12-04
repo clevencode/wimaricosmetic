@@ -32,6 +32,12 @@ A CLI **não** ativa Auth nem cria users de forma fiável sem Admin SDK:
 
 `/admin/` → login → se `catalog/main` estiver vazio, o seed `data/products.json` é enviado.
 
+## Onde ficam os dados
+
+- `catalog/main` — catálogo **público** (a vitrine lê sem login). Nunca guardar aqui dados internos.
+- `catalog_private/main` — dados **só da loja** (`costs`: preço de custo por id de produto); leitura e escrita só com login.
+  O admin grava os dois na mesma transação. Custos antigos que estavam em `catalog/main` são movidos no primeiro login.
+
 ## Ordem dos scripts na página
 
 `config.js` → `firebase-config.js` → `firebase-config.local.js` → `firebase.js`

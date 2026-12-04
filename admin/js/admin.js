@@ -1,3 +1,7 @@
+const MAX_PHOTOS = 5;
+// Ordem visual dos campos com erro (para rolar até o primeiro).
+const FORM_FIELD_ORDER = ['photos', 'name', 'ref', 'description', 'price', 'cost'];
+
 document.addEventListener('alpine:init', () => {
   Alpine.data('adminApp', () => ({
     loading: true,
@@ -21,26 +25,49 @@ document.addEventListener('alpine:init', () => {
     categories: [],
     products: [],
     source: 'seed',
-    lowStockThreshold: window.VITRINE_CONFIG?.lowStockThreshold ?? 10,
 
     searchQuery: '',
-    quickFilter: 'all',
+    statusFilter: 'all',
+    categoryFilter: 'all',
+    sortBy: 'recent',
     filterMenuOpen: false,
 
-    editingId: null,
+    // Gravação rápida (estoque / disponibilidade direto na lista)
+    saveState: 'idle', // idle | pending | saving | saved | error
+    saveTimer: null,
+    saveInFlight: false,
+    saveQueued: false,
 
-    // Stepper (criar + editar)
-    createStep: 1,
+    editingId: null,
+    editingWasDraft: true,
+
+    // Formulário de produto (criar + editar)
     createForm: null,
+    formSnapshot: '',
+    formErrors: {},
+    formBusy: false,
     skuManual: false,
-    accordionUsage: true,
-    accordionComposition: false,
+    priceText: '',
+    costText: '',
+    priceOnRequest: false,
+    originalImages: [],
+    sessionUploads: [],
+    photoJobs: [],
+    photoQueueRunning: false,
+    photoDropActive: false,
+    dragIndex: null,
     activeOptions: window.CatalogStore?.ACTIVE_OPTIONS || [],
-    uploadingPhotos: false,
-    photoProcessLabel: '',
+    badgeOptions: ['Novo', 'Mais vendido', 'Promoção', 'Sob encomenda', 'Edição limitada'],
 
     async init() {
-      this.lowStockThreshold = window.VITRINE_CONFIG?.lowStockThreshold ?? 10;
+      window.addEventListener('beforeunload', (event) => {
+        const listUnsaved = this.saveState === 'pending' || this.saveState === 'saving';
+        const formUnsaved = this.view === 'create' && this.isFormDirty;
+        if (listUnsaved || formUnsaved) {
+          event.preventDefault();
+          event.returnValue = '';
+        }
+      });
       this.activeOptions = window.CatalogStore?.ACTIVE_OPTIONS || [];
       this.hydrateRememberedEmail();
 
@@ -155,53 +182,66 @@ document.addEventListener('alpine:init', () => {
     },
 
     setNav(tab) {
-      if (tab === 'products') {
-        this.goProducts();
-        return;
-      }
-      if (tab === 'home' || tab === 'dashboard') {
-        this.goHome();
-        return;
-      }
-      if (tab === 'profile') {
-        this.navTab = 'profile';
-        return;
-      }
-      this.navTab = tab;
-      this.showFeedback('Pedidos em breve');
+      if (tab === 'products') this.goProducts();
+      else if (tab === 'profile') this.navTab = 'profile';
+      else this.goHome();
     },
 
-    get productsCountLabel() {
-      const n = this.products.length;
-      return n === 1 ? '1 produto no catálogo' : `${n} produtos no catálogo`;
+    /** Abre a lista já filtrada por um status (atalhos do painel). */
+    openProductsWith(status) {
+      this.searchQuery = '';
+      this.categoryFilter = 'all';
+      this.statusFilter = status;
+      this.goProducts();
+      window.scrollTo(0, 0);
+    },
+
+    get dashboardMetrics() {
+      const count = (status) => this.products.filter((p) => this.matchesStatus(p, status)).length;
+      return [
+        { status: 'all', label: 'Produtos', value: this.products.length, tone: 'neutral' },
+        { status: 'published', label: 'Publicados', value: count('published'), tone: 'ok' },
+        { status: 'drafts', label: 'Rascunhos', value: count('drafts'), tone: 'draft' },
+        { status: 'low_stock', label: 'Estoque baixo', value: count('low_stock'), tone: 'warn' },
+        { status: 'out_of_stock', label: 'Esgotados', value: count('out_of_stock'), tone: 'danger' },
+      ];
+    },
+
+    /** Produtos com algo a resolver, do mais urgente ao menos urgente. */
+    get attentionItems() {
+      const store = window.CatalogStore;
+      const items = [];
+      this.products.forEach((product) => {
+        const draft = store.isDraft(product);
+        const gaps = store.publishGaps(product).map((g) => store.PUBLISH_GAP_LABELS[g].replace('Falta ', ''));
+        if (!draft && gaps.length) {
+          items.push({ product, rank: 0, tone: 'danger', reason: `Na vitrine sem ${gaps.join(' e ')}` });
+        } else if (!draft && store.isOutOfStock(product)) {
+          items.push({ product, rank: 1, tone: 'danger', reason: 'Esgotado — repor estoque' });
+        } else if (!draft && store.isLowStock(product)) {
+          items.push({ product, rank: 2, tone: 'warn', reason: `Estoque baixo: ${store.stockOf(product)} un.` });
+        } else if (draft) {
+          items.push({
+            product,
+            rank: 3,
+            tone: 'draft',
+            reason: gaps.length ? `Rascunho — falta ${gaps.join(' e ')}` : 'Rascunho pronto para publicar',
+          });
+        }
+      });
+      return items.sort((a, b) => a.rank - b.rank || this.stockOf(a.product) - this.stockOf(b.product));
     },
 
     hasPhoto(product) {
-      return (product?.images || []).some((url) => Boolean(String(url || '').trim()));
-    },
-
-    hasDescription(product) {
-      return Boolean(product?.shortDescription?.trim());
+      return window.CatalogStore.hasPhoto(product);
     },
 
     isDraft(product) {
-      if (!product) return true;
-      if (product.draft === true) return true;
-      return !this.hasPhoto(product) || !this.hasDescription(product);
+      return window.CatalogStore.isDraft(product);
     },
 
-    isActive(product) {
-      return product?.available !== false && !this.isDraft(product);
-    },
-
-    isLowStock(product) {
-      const stock = Number(product?.stock);
-      if (Number.isNaN(stock)) return false;
-      const alert =
-        typeof product?.stockAlert === 'number'
-          ? product.stockAlert
-          : this.lowStockThreshold;
-      return stock <= alert;
+    stockOf(product) {
+      return window.CatalogStore.stockOf(product);
     },
 
     productVolume(product) {
@@ -219,15 +259,101 @@ document.addEventListener('alpine:init', () => {
       return volume ? `${name} - ${volume}` : name;
     },
 
-    draftGaps(product) {
-      const gaps = [];
-      if (!this.hasDescription(product)) gaps.push('Falta descrição');
-      if (!this.hasPhoto(product)) gaps.push('Falta foto');
-      return gaps;
+    /** Badges de status do card: { key, label, tone } — tone: ok | warn | danger | muted | draft */
+    productBadges(product) {
+      const store = window.CatalogStore;
+      const badges = [];
+      if (store.isDraft(product)) {
+        badges.push({ key: 'draft', label: 'Rascunho', tone: 'draft' });
+      } else {
+        const status = store.availabilityStatus(product);
+        if (status === 'out_of_stock') badges.push({ key: 'status', label: 'Esgotado', tone: 'danger' });
+        else if (status === 'unavailable') badges.push({ key: 'status', label: 'Indisponível', tone: 'muted' });
+        else badges.push({ key: 'status', label: 'Na vitrine', tone: 'ok' });
+      }
+      if (store.isLowStock(product)) {
+        badges.push({ key: 'low', label: 'Estoque baixo', tone: 'warn' });
+      }
+      store.publishGaps(product).forEach((gap) => {
+        badges.push({ key: gap, label: store.PUBLISH_GAP_LABELS[gap], tone: 'warn' });
+      });
+      return badges;
     },
 
-    setQuickFilter(value) {
-      this.quickFilter = value;
+    // —— Filtros, contagens e ordenação ——
+    statusFilters: [
+      { value: 'all', label: 'Todos' },
+      { value: 'published', label: 'Publicados' },
+      { value: 'drafts', label: 'Rascunhos' },
+      { value: 'low_stock', label: 'Estoque baixo' },
+      { value: 'out_of_stock', label: 'Esgotados' },
+      { value: 'unavailable', label: 'Indisponíveis' },
+    ],
+
+    sortOptions: [
+      { value: 'recent', label: 'Mais recentes' },
+      { value: 'name', label: 'Nome (A–Z)' },
+      { value: 'stock_asc', label: 'Menor estoque' },
+      { value: 'price_asc', label: 'Menor preço' },
+      { value: 'price_desc', label: 'Maior preço' },
+    ],
+
+    matchesStatus(product, status) {
+      const store = window.CatalogStore;
+      if (status === 'all') return true;
+      if (status === 'drafts') return store.isDraft(product);
+      if (store.isDraft(product)) return false;
+      if (status === 'published') return true;
+      if (status === 'low_stock') return store.isLowStock(product);
+      if (status === 'out_of_stock') return store.isOutOfStock(product);
+      if (status === 'unavailable') {
+        return store.isManuallyUnavailable(product) && !store.isOutOfStock(product);
+      }
+      return true;
+    },
+
+    /** Busca + categoria (base para as contagens dos chips de status). */
+    get scopedProducts() {
+      const q = this.searchQuery.trim().toLowerCase();
+      return this.products.filter((p) => {
+        if (this.categoryFilter !== 'all' && p.category?.slug !== this.categoryFilter) return false;
+        if (!q) return true;
+        const name = (p.name || '').toLowerCase();
+        const ref = (p.ref || '').toLowerCase();
+        return name.includes(q) || ref.includes(q);
+      });
+    },
+
+    get statusCounts() {
+      const counts = {};
+      const scoped = this.scopedProducts;
+      this.statusFilters.forEach(({ value }) => {
+        counts[value] = scoped.filter((p) => this.matchesStatus(p, value)).length;
+      });
+      return counts;
+    },
+
+    get filteredProducts() {
+      const list = this.scopedProducts.filter((p) => this.matchesStatus(p, this.statusFilter));
+      const price = (p) => (p.price === null || p.price === undefined ? null : Number(p.price));
+      const byPrice = (dir) => (a, b) => {
+        const pa = price(a);
+        const pb = price(b);
+        if (pa === null && pb === null) return 0;
+        if (pa === null) return 1; // "Sob consulta" sempre no fim
+        if (pb === null) return -1;
+        return dir * (pa - pb);
+      };
+      if (this.sortBy === 'name') {
+        list.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pt-BR'));
+      } else if (this.sortBy === 'stock_asc') {
+        list.sort((a, b) => this.stockOf(a) - this.stockOf(b));
+      } else if (this.sortBy === 'price_asc') {
+        list.sort(byPrice(1));
+      } else if (this.sortBy === 'price_desc') {
+        list.sort(byPrice(-1));
+      }
+      return list;
     },
 
     toggleFilterMenu() {
@@ -238,55 +364,99 @@ document.addEventListener('alpine:init', () => {
       this.filterMenuOpen = false;
     },
 
-    applyQuickFilter(value) {
-      this.setQuickFilter(value);
+    setCategoryFilter(slug) {
+      this.categoryFilter = slug;
       this.closeFilterMenu();
     },
 
-    get quickFilterLabel() {
-      if (this.quickFilter === 'all') return 'Todos';
-      if (this.quickFilter === 'active') return 'Ativos';
-      if (this.quickFilter === 'low_stock') return 'Estoque baixo';
-      if (this.quickFilter === 'drafts') return 'Rascunhos';
-      if (this.quickFilter.startsWith('cat:')) {
-        const slug = this.quickFilter.slice(4);
-        return this.categories.find((c) => c.slug === slug)?.label || slug;
+    setSort(value) {
+      this.sortBy = value;
+      this.closeFilterMenu();
+    },
+
+    get categoryFilterLabel() {
+      if (this.categoryFilter === 'all') return '';
+      return this.categories.find((c) => c.slug === this.categoryFilter)?.label || this.categoryFilter;
+    },
+
+    get hasMenuFilters() {
+      return this.categoryFilter !== 'all' || this.sortBy !== 'recent';
+    },
+
+    clearAllFilters() {
+      this.searchQuery = '';
+      this.statusFilter = 'all';
+      this.categoryFilter = 'all';
+      this.sortBy = 'recent';
+    },
+
+    // —— Ações rápidas na lista ——
+    adjustStock(product, delta) {
+      this.setStock(product, this.stockOf(product) + delta);
+    },
+
+    setStock(product, value) {
+      const n = Math.max(0, Math.floor(Number(value) || 0));
+      if (n === product.stock) return;
+      product.stock = n;
+      this.scheduleSave();
+    },
+
+    async toggleAvailable(product) {
+      product.available = product.available === false;
+      const name = product.name?.trim() || 'Produto';
+      if (product.available && window.CatalogStore.isOutOfStock(product)) {
+        this.showFeedback(`“${name}” disponível, mas segue Esgotado até ter estoque`, 3600);
+      } else {
+        this.showFeedback(product.available ? `“${name}” disponível na vitrine` : `“${name}” marcado como indisponível`);
       }
-      return 'Filtro';
+      await this.flushSave();
     },
 
-    get filteredProducts() {
-      const q = this.searchQuery.trim().toLowerCase();
-      return this.products.filter((p) => {
-        if (this.quickFilter === 'active' && !this.isActive(p)) return false;
-        if (this.quickFilter === 'low_stock' && !this.isLowStock(p)) return false;
-        if (this.quickFilter === 'drafts' && !this.isDraft(p)) return false;
-        if (this.quickFilter.startsWith('cat:')) {
-          const slug = this.quickFilter.slice(4);
-          if (p.category?.slug !== slug) return false;
+    scheduleSave() {
+      this.saveState = 'pending';
+      clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => this.flushSave(), 700);
+    },
+
+    /** Grava o catálogo; serializa gravações concorrentes. */
+    async flushSave() {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+      if (this.saveInFlight) {
+        this.saveQueued = true;
+        return;
+      }
+      this.saveInFlight = true;
+      this.saveState = 'saving';
+      try {
+        await this.persist();
+        this.saveState = 'saved';
+      } catch (err) {
+        this.saveState = 'error';
+        await this.handleSaveError(err);
+      } finally {
+        this.saveInFlight = false;
+        if (this.saveQueued) {
+          this.saveQueued = false;
+          await this.flushSave();
         }
-        if (!q) return true;
-        const name = (p.name || '').toLowerCase();
-        const ref = (p.ref || '').toLowerCase();
-        return name.includes(q) || ref.includes(q);
-      });
+      }
     },
 
-    get resultsLabel() {
-      const n = this.filteredProducts.length;
-      return n === 1 ? '1 produto' : `${n} produtos`;
+    get saveStateLabel() {
+      if (this.saveState === 'pending' || this.saveState === 'saving') return 'Salvando…';
+      if (this.saveState === 'saved') return 'Alterações salvas';
+      if (this.saveState === 'error') return 'Não foi possível salvar';
+      return '';
     },
 
-    get productsHeaderCount() {
-      return this.filteredProducts.length;
-    },
-
-    showFeedback(msg) {
+    showFeedback(msg, duration = 2400) {
       this.feedback = msg;
       clearTimeout(this.feedbackTimer);
       this.feedbackTimer = setTimeout(() => {
         this.feedback = '';
-      }, 2400);
+      }, duration);
     },
 
     askConfirm({ title, message, confirmLabel = 'Confirmar', danger = false } = {}) {
@@ -314,408 +484,582 @@ document.addEventListener('alpine:init', () => {
       return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     },
 
-    formatStock(product) {
-      const stock = Number(product?.stock);
-      const n = Number.isNaN(stock) ? 0 : stock;
-      return `${n} un.`;
-    },
-
-    async persist() {
-      const store = window.CatalogStore;
-      await store.saveCatalog({
+    async persist(products = this.products) {
+      await window.CatalogStore.saveCatalog({
         categories: this.categories,
-        products: this.products,
+        products,
       });
       this.source = 'firebase';
     },
 
-    // —— Create stepper ——
-    get createStepLabel() {
-      if (this.createStep === 1) return 'Passo 1 de 3: Visual e Básico';
-      if (this.createStep === 2) return 'Passo 2 de 3: Descrição';
-      return 'Passo 3 de 3: Preço e Estoque';
+    /** Conflito (outro aparelho gravou antes) → recarregar; outros erros → aviso. */
+    async handleSaveError(err) {
+      if (err?.code !== 'catalog/conflict') {
+        this.showFeedback(err?.message || 'Falha ao salvar no Firebase', 3600);
+        return;
+      }
+      const reload = await this.askConfirm({
+        title: 'Catálogo alterado em outro aparelho',
+        message:
+          'Alguém salvou mudanças depois que você abriu o admin. Recarregue para ver a versão atual — a sua última alteração não foi salva.',
+        confirmLabel: 'Recarregar',
+      });
+      if (!reload) return;
+      this.closeCreate();
+      this.saveQueued = false;
+      this.saveState = 'idle';
+      await this.loadCatalog();
     },
 
+    // —— Formulário de produto (página única: criar + editar) ——
     get isEditing() {
       return Boolean(this.editingId);
     },
 
     get formTitle() {
-      return this.isEditing ? 'Editar Produto' : 'Novo Produto';
+      return this.isEditing ? 'Editar produto' : 'Novo produto';
     },
 
-    get createPrimaryLabel() {
-      if (this.createStep === 1) return 'Continuar para Descrição';
-      if (this.createStep === 2) return 'Continuar para Preço';
-      return this.isEditing ? 'Salvar alterações ✓' : 'Publicar Produto ✓';
+    /** Editar um produto já publicado = salvar; novo ou rascunho = publicar. */
+    get isEditingPublished() {
+      return this.isEditing && !this.editingWasDraft;
     },
 
-    get createMargin() {
-      const price = Number(this.createForm?.price);
-      const cost = Number(this.createForm?.costPrice);
-      if (!this.createForm || Number.isNaN(price) || Number.isNaN(cost) || price <= 0 || cost < 0) {
-        return null;
-      }
+    get formPrimaryLabel() {
+      if (this.formBusy) return 'Salvando…';
+      return this.isEditingPublished ? 'Salvar alterações' : 'Publicar produto';
+    },
+
+    get formDraftLabel() {
+      return this.isEditingPublished ? 'Mover para rascunho' : 'Salvar rascunho';
+    },
+
+    get formStatusLabel() {
+      if (!this.isEditing) return 'Novo · ainda não salvo';
+      return this.editingWasDraft ? 'Rascunho · fora da vitrine' : 'Publicado · na vitrine';
+    },
+
+    // Preço em texto pt-BR ("1.234,56") ↔ número.
+    parseMoney(text) {
+      const raw = String(text ?? '').replace(/R\$\s?/g, '').trim();
+      if (!raw) return null;
+      const thousandsOnly = /^\d{1,3}(\.\d{3})+$/.test(raw); // "1.500" = mil e quinhentos
+      const normalized =
+        raw.includes(',') || thousandsOnly ? raw.replace(/\./g, '').replace(',', '.') : raw;
+      const n = Number(normalized);
+      return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : NaN;
+    },
+
+    formatMoneyText(value) {
+      if (value === null || value === undefined || Number.isNaN(value)) return '';
+      return Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+
+    normalizeMoneyField(field) {
+      const n = this.parseMoney(this[field]);
+      if (n !== null && !Number.isNaN(n)) this[field] = this.formatMoneyText(n);
+    },
+
+    /** Estado comparável do formulário (para "alterações não salvas"). */
+    formFingerprint() {
+      if (!this.createForm) return '';
+      return JSON.stringify({
+        form: this.createForm,
+        price: this.priceOnRequest ? null : this.parseMoney(this.priceText),
+        cost: this.parseMoney(this.costText),
+      });
+    },
+
+    get isFormDirty() {
+      return Boolean(this.createForm) && this.formFingerprint() !== this.formSnapshot;
+    },
+
+    get formMargin() {
+      const price = this.priceOnRequest ? null : this.parseMoney(this.priceText);
+      const cost = this.parseMoney(this.costText);
+      if (price === null || cost === null || Number.isNaN(price) || Number.isNaN(cost) || price <= 0) return null;
       const profit = price - cost;
-      const pct = (profit / price) * 100;
       return {
-        pct: pct.toFixed(1),
+        pct: ((profit / price) * 100).toFixed(1).replace('.', ','),
         profit: profit.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
+        negative: profit < 0,
       };
     },
 
-    get createPhotoCount() {
+    get formPhotoCount() {
       return (this.createForm?.images || []).length;
+    },
+
+    get photoSlotsLeft() {
+      return MAX_PHOTOS - this.formPhotoCount - this.photoJobs.filter((j) => j.status !== 'error').length;
+    },
+
+    get descriptionLength() {
+      return (this.createForm?.shortDescription || '').length;
+    },
+
+    get formPriceValid() {
+      if (this.priceOnRequest) return true;
+      const n = this.parseMoney(this.priceText);
+      return n !== null && !Number.isNaN(n) && n > 0;
+    },
+
+    /** Itens obrigatórios para publicar. */
+    get publishChecklist() {
+      const f = this.createForm || {};
+      return [
+        { key: 'name', label: 'Nome', done: Boolean(String(f.name || '').trim()) },
+        { key: 'photos', label: 'Foto', done: (f.images || []).length > 0 },
+        { key: 'description', label: 'Descrição', done: Boolean(String(f.shortDescription || '').trim()) },
+        { key: 'price', label: 'Preço', done: this.formPriceValid },
+      ];
+    },
+
+    get publishReadyCount() {
+      return this.publishChecklist.filter((i) => i.done).length;
+    },
+
+    /** Prévia: o produto como a vitrine o mostraria. */
+    get previewProduct() {
+      if (!this.createForm) return null;
+      return {
+        ...this.createForm,
+        price: this.priceOnRequest ? null : this.parseMoney(this.priceText),
+      };
+    },
+
+    previewBadge(product) {
+      const store = window.CatalogStore;
+      if (!product) return '';
+      if (store.isOutOfStock(product)) return 'Esgotado';
+      if (store.isManuallyUnavailable(product)) return 'Indisponível';
+      return product.badge || '';
+    },
+
+    // —— Abrir / fechar ——
+    hydrateFormFromProduct(product) {
+      const store = window.CatalogStore;
+      const form = store.normalizeProduct(store.clone(product));
+      const specs = form.specs || [];
+      const label = (s) => String(s.label || '').trim().toLowerCase();
+      const isVolume = (s) => ['volume', 'conteúdo', 'conteudo'].includes(label(s));
+      const isUsage = (s) => label(s) === 'uso';
+      const isComposition = (s) => label(s).startsWith('composi');
+      form.volume = String(specs.find(isVolume)?.value || '');
+      if (!form.usage) form.usage = String(specs.find(isUsage)?.value || '');
+      if (!form.composition) form.composition = String(specs.find(isComposition)?.value || '');
+      form.extraSpecs = specs
+        .filter((s) => !isVolume(s) && !isUsage(s) && !isComposition(s))
+        .map((s) => ({ label: String(s.label || ''), value: String(s.value || '') }));
+      delete form.specs;
+      return form;
+    },
+
+    startForm(form, { editingId = null, wasDraft = true } = {}) {
+      this.editingId = editingId;
+      this.editingWasDraft = wasDraft;
+      this.createForm = form;
+      this.priceOnRequest = editingId ? form.price === null : false;
+      this.priceText = this.formatMoneyText(form.price);
+      this.costText = this.formatMoneyText(form.costPrice);
+      this.skuManual = Boolean(editingId);
+      this.formErrors = {};
+      this.photoJobs = [];
+      this.sessionUploads = [];
+      this.originalImages = editingId ? [...(form.images || [])] : [];
+      this.formSnapshot = this.formFingerprint();
+      this.view = 'create';
+      this.navTab = 'products';
+      window.scrollTo(0, 0);
     },
 
     openCreate() {
       const store = window.CatalogStore;
-      this.editingId = null;
-      this.createForm = store.createEmptyProduct(this.categories, this.products);
-      this.createStep = 1;
-      this.skuManual = false;
-      this.accordionUsage = true;
-      this.accordionComposition = false;
-      this.view = 'create';
-      this.navTab = 'products';
-      window.scrollTo(0, 0);
-    },
-
-    hydrateFormFromProduct(product) {
-      const store = window.CatalogStore;
-      const form = store.normalizeProduct(store.clone(product));
-      if (!form.usage) {
-        const uso = (form.specs || []).find((s) => (s.label || '').toLowerCase() === 'uso');
-        if (uso?.value) form.usage = uso.value;
-      }
-      if (!form.composition) {
-        const comp = (form.specs || []).find((s) =>
-          (s.label || '').toLowerCase().startsWith('composi')
-        );
-        if (comp?.value) form.composition = comp.value;
-      }
-      if (!Array.isArray(form.images)) form.images = [];
-      if (!Array.isArray(form.actives)) form.actives = [];
-      if (!Array.isArray(form.variations)) form.variations = [];
-      return form;
+      this.startForm(this.hydrateFormFromProduct(store.createEmptyProduct(this.categories, this.products)));
     },
 
     openEdit(product) {
-      this.editingId = product.id;
-      this.createForm = this.hydrateFormFromProduct(product);
-      this.createStep = 1;
-      this.skuManual = true;
-      this.accordionUsage = true;
-      this.accordionComposition = Boolean(this.createForm.composition);
-      this.view = 'create';
-      this.navTab = 'products';
-      window.scrollTo(0, 0);
+      this.startForm(this.hydrateFormFromProduct(product), {
+        editingId: product.id,
+        wasDraft: window.CatalogStore.isDraft(product),
+      });
+    },
+
+    /** Abre o formulário de criação com uma cópia do produto em edição. */
+    duplicateCurrentProduct() {
+      if (this.isFormDirty) {
+        this.showFeedback('Salve ou descarte as alterações antes de duplicar', 3200);
+        return;
+      }
+      const store = window.CatalogStore;
+      const source = this.products.find((p) => p.id === this.editingId);
+      if (!source) return;
+      const copy = this.hydrateFormFromProduct(source);
+      copy.name = `${(source.name || '').trim() || 'Produto'} (cópia)`;
+      copy.id = store.uniqueId(copy.name, this.products);
+      copy.ref = store.suggestSku(copy.category?.slug, this.products);
+      copy.stock = 0;
+      copy.available = true;
+      copy.draft = true;
+      this.startForm(copy);
+      this.formSnapshot = ''; // cópia ainda não salva conta como alteração
+      this.showFeedback('Cópia criada — revise e publique', 3000);
     },
 
     closeCreate() {
       this.createForm = null;
-      this.createStep = 1;
-      this.skuManual = false;
       this.editingId = null;
+      this.editingWasDraft = true;
+      this.formErrors = {};
+      this.photoJobs = [];
+      this.sessionUploads = [];
+      this.originalImages = [];
+      this.formSnapshot = '';
       this.view = 'products';
       this.navTab = 'products';
     },
 
-    createBack() {
-      if (this.createStep > 1) {
-        this.createStep -= 1;
-        window.scrollTo(0, 0);
-        return;
+    async createBack() {
+      if (this.formBusy) return;
+      if (this.isFormDirty) {
+        const ok = await this.askConfirm({
+          title: 'Descartar alterações?',
+          message: 'As alterações feitas neste produto não serão salvas.',
+          confirmLabel: 'Descartar',
+          danger: true,
+        });
+        if (!ok) return;
       }
+      // Fotos enviadas nesta edição e não salvas ficam órfãs no Storage.
+      window.CatalogStore.deleteUnusedImages(this.sessionUploads, this.products);
       this.closeCreate();
     },
 
-    onCreateCategoryChange() {
-      if (!this.createForm) return;
-      const cat = this.categories.find((c) => c.slug === this.createForm.category.slug);
-      if (cat) {
-        this.createForm.category = { slug: cat.slug, label: cat.label };
-      }
-      if (!this.skuManual) {
-        this.createForm.ref = window.CatalogStore.suggestSku(
-          this.createForm.category.slug,
-          this.products
-        );
-      }
-    },
-
+    // —— Campos ——
     onSkuInput() {
       this.skuManual = true;
+      delete this.formErrors.ref;
     },
 
     selectCreateCategory(slug) {
       if (!this.createForm) return;
-      this.createForm.category.slug = slug;
-      this.onCreateCategoryChange();
+      const cat = this.categories.find((c) => c.slug === slug);
+      if (!cat) return;
+      this.createForm.category = { slug: cat.slug, label: cat.label };
+      if (!this.skuManual) {
+        this.createForm.ref = window.CatalogStore.suggestSku(cat.slug, this.products);
+      }
+    },
+
+    setBadge(value) {
+      this.createForm.badge = value || null;
     },
 
     toggleActive(label) {
       if (!this.createForm) return;
       const list = this.createForm.actives || [];
-      const idx = list.indexOf(label);
-      if (idx >= 0) list.splice(idx, 1);
-      else list.push(label);
-      this.createForm.actives = [...list];
+      this.createForm.actives = list.includes(label) ? list.filter((l) => l !== label) : [...list, label];
     },
 
     isActiveSelected(label) {
       return (this.createForm?.actives || []).includes(label);
     },
 
-    generateDescription() {
-      if (!this.createForm) return;
-      const name = this.createForm.name?.trim() || 'este produto';
-      const actives = (this.createForm.actives || []).join(', ');
-      const activeLine = actives
-        ? `Com ${actives}, entrega cuidado diário com textura agradável e resultado visível.`
-        : 'Fórmula pensada para o dia a dia, com textura agradável e resultado visível.';
-      this.createForm.shortDescription = `${name} da Wimari. ${activeLine} Ideal para quem busca eficácia com sensação leve na pele.`;
-      this.showFeedback('Descrição sugerida gerada');
+    addExtraSpec() {
+      this.createForm.extraSpecs.push({ label: '', value: '' });
+    },
+
+    removeExtraSpec(index) {
+      this.createForm.extraSpecs.splice(index, 1);
     },
 
     bumpStock(delta) {
       if (!this.createForm) return;
-      const next = Math.max(0, (Number(this.createForm.stock) || 0) + delta);
-      this.createForm.stock = next;
+      this.createForm.stock = Math.max(0, (Number(this.createForm.stock) || 0) + delta);
     },
 
-    addVariation() {
-      if (!this.createForm) return;
-      this.createForm.variations.push({ name: '', stock: 0 });
+    togglePriceOnRequest() {
+      this.priceOnRequest = !this.priceOnRequest;
+      delete this.formErrors.price;
     },
 
-    removeVariation(index) {
-      this.createForm.variations.splice(index, 1);
-    },
-
+    // —— Fotos ——
     removeCreateImage(index) {
       this.createForm.images.splice(index, 1);
     },
 
-    moveCreateImage(index, delta) {
-      const next = index + delta;
+    moveCreateImage(from, to) {
       const imgs = this.createForm.images;
-      if (next < 0 || next >= imgs.length) return;
-      const tmp = imgs[index];
-      imgs[index] = imgs[next];
-      imgs[next] = tmp;
+      if (to < 0 || to >= imgs.length || from === to) return;
+      const [item] = imgs.splice(from, 1);
+      imgs.splice(to, 0, item);
     },
 
-    async onPhotoFilesSelected(event) {
-      const files = Array.from(event.target?.files || []);
-      event.target.value = '';
-      if (!files.length || !this.createForm) return;
+    makeCover(index) {
+      this.moveCreateImage(index, 0);
+      this.showFeedback('Foto definida como capa');
+    },
 
-      const room = 5 - this.createForm.images.length;
-      if (room <= 0) {
-        this.showFeedback('Limite de 5 fotos');
+    onPhotoDragStart(index, event) {
+      this.dragIndex = index;
+      event.dataTransfer.effectAllowed = 'move';
+    },
+
+    onPhotoDragOver(event) {
+      event.preventDefault();
+      this.photoDropActive = this.dragIndex === null;
+    },
+
+    onPhotoDrop(event, targetIndex = null) {
+      event.preventDefault();
+      this.photoDropActive = false;
+      if (this.dragIndex !== null) {
+        if (targetIndex !== null) this.moveCreateImage(this.dragIndex, targetIndex);
+        this.dragIndex = null;
         return;
       }
+      this.addPhotoFiles(Array.from(event.dataTransfer?.files || []));
+    },
 
+    onPhotoFilesSelected(event) {
+      const files = Array.from(event.target?.files || []);
+      event.target.value = '';
+      this.addPhotoFiles(files);
+    },
+
+    addPhotoFiles(files) {
+      if (!files.length || !this.createForm) return;
+      const images = files.filter((f) => String(f.type || '').startsWith('image/'));
+      if (images.length < files.length) this.showFeedback('Alguns arquivos não são imagens e foram ignorados.', 3200);
+      const room = this.photoSlotsLeft;
+      if (room <= 0) {
+        this.showFeedback(`Limite de ${MAX_PHOTOS} fotos`);
+        return;
+      }
+      if (images.length > room) this.showFeedback(`Só cabem mais ${room} foto(s) — limite de ${MAX_PHOTOS}.`, 3200);
+      images.slice(0, room).forEach((file) => {
+        this.photoJobs.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, file, status: 'queued', message: '' });
+      });
+      delete this.formErrors.photos;
+      this.runPhotoQueue();
+    },
+
+    /** Processa as fotos uma a uma (otimizar → enviar), com estado por foto. */
+    async runPhotoQueue() {
+      if (this.photoQueueRunning) return;
       const optimize = window.WimariImageOptimize?.optimizeProductImage;
       if (!optimize) {
         this.showFeedback('Otimizador de imagens não carregou.');
         return;
       }
-
-      this.uploadingPhotos = true;
-      this.photoProcessLabel = 'Otimizando…';
+      this.photoQueueRunning = true;
       try {
-        const slice = files.slice(0, room);
-        let i = 0;
-        for (const file of slice) {
-          if (!file.type.startsWith('image/')) {
-            this.showFeedback('Selecione apenas arquivos de imagem.');
-            continue;
+        let job;
+        while ((job = this.photoJobs.find((j) => j.status === 'queued')) && this.createForm) {
+          const form = this.createForm;
+          try {
+            job.status = 'processing';
+            const optimized = await optimize(job.file);
+            job.status = 'uploading';
+            const url = await window.CatalogStore.uploadImage(optimized.blob, {
+              productId: form.id,
+              index: form.images.length,
+              fileName: optimized.fileName,
+              contentType: optimized.contentType,
+            });
+            if (this.createForm !== form) {
+              // formulário fechado durante o envio: a foto não pertence a nada
+              window.CatalogStore.deleteUnusedImages([url], this.products);
+              continue;
+            }
+            form.images.push(url);
+            this.sessionUploads.push(url);
+            this.photoJobs = this.photoJobs.filter((j) => j.id !== job.id);
+          } catch (err) {
+            job.status = 'error';
+            job.message = err?.message || 'Falha ao enviar';
           }
-          this.photoProcessLabel = 'Otimizando…';
-          const optimized = await optimize(file);
-          this.photoProcessLabel = 'Enviando…';
-          const url = await window.CatalogStore.uploadImage(optimized.blob, {
-            productId: this.createForm.id || this.editingId || 'novo',
-            index: this.createForm.images.length + i,
-            fileName: optimized.fileName,
-            contentType: optimized.contentType,
-          });
-          this.createForm.images.push(url);
-          i += 1;
         }
-      } catch (err) {
-        this.showFeedback(err?.message || 'Não foi possível processar a imagem');
       } finally {
-        this.uploadingPhotos = false;
-        this.photoProcessLabel = '';
+        this.photoQueueRunning = false;
       }
     },
 
-    validateCreateStep1() {
-      if (!this.createForm?.name?.trim()) return 'Informe o nome do produto.';
-      return null;
+    retryPhotoJob(job) {
+      job.status = 'queued';
+      job.message = '';
+      this.runPhotoQueue();
     },
 
-    async createPrimaryAction() {
-      if (this.createStep === 1) {
-        const err = this.validateCreateStep1();
-        if (err) {
-          this.showFeedback(err);
-          return;
-        }
-        this.createStep = 2;
-        window.scrollTo(0, 0);
-        return;
+    dismissPhotoJob(job) {
+      this.photoJobs = this.photoJobs.filter((j) => j.id !== job.id);
+    },
+
+    photoJobLabel(job) {
+      if (job.status === 'processing') return 'Otimizando…';
+      if (job.status === 'uploading') return 'Enviando…';
+      if (job.status === 'error') return 'Falhou';
+      return 'Na fila';
+    },
+
+    // —— Validação e gravação ——
+    validateForm(forPublish) {
+      const f = this.createForm;
+      const errors = {};
+      const ref = String(f.ref || '').trim().toLowerCase();
+      if (ref && this.products.some((p) => p.id !== this.editingId && String(p.ref || '').trim().toLowerCase() === ref)) {
+        errors.ref = 'Este SKU já está em uso por outro produto.';
       }
-      if (this.createStep === 2) {
-        this.createStep = 3;
-        window.scrollTo(0, 0);
-        return;
+      const price = this.parseMoney(this.priceText);
+      if (!this.priceOnRequest && Number.isNaN(price)) errors.price = 'Valor inválido. Ex.: 189,90';
+      if (Number.isNaN(this.parseMoney(this.costText))) errors.cost = 'Valor inválido. Ex.: 72,50';
+      if (forPublish) {
+        if (!String(f.name || '').trim()) errors.name = 'Informe o nome do produto.';
+        if (!(f.images || []).length) errors.photos = 'Adicione pelo menos 1 foto.';
+        if (!String(f.shortDescription || '').trim()) errors.description = 'Escreva uma descrição curta.';
+        if (!errors.price && !this.formPriceValid) errors.price = 'Informe o preço ou marque “Preço sob consulta”.';
       }
-      await this.publishCreate();
+      this.formErrors = errors;
+      const first = FORM_FIELD_ORDER.find((key) => errors[key]);
+      if (first) {
+        this.$nextTick(() => {
+          const el = document.getElementById(`field-${first}`);
+          el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el?.querySelector?.('input, textarea')?.focus?.({ preventScroll: true });
+          if (el?.matches?.('input, textarea')) el.focus({ preventScroll: true });
+        });
+      }
+      return !first;
     },
 
     buildCreateProduct(asDraft) {
       const store = window.CatalogStore;
-      const product = store.normalizeProduct(store.clone(this.createForm));
-      product.name = (product.name || '').trim() || 'Produto sem nome';
-      product.ref = (product.ref || '').trim() || store.suggestSku(product.category.slug, this.products);
-      product.shortDescription = (product.shortDescription || '').trim();
-      product.usage = (product.usage || '').trim();
-      product.composition = (product.composition || '').trim();
-      product.images = (product.images || []).filter(Boolean);
-      product.actives = (product.actives || []).filter(Boolean);
-      product.stock = Number(product.stock) || 0;
-      product.stockAlert =
-        typeof product.stockAlert === 'number' && !Number.isNaN(product.stockAlert)
-          ? product.stockAlert
-          : 5;
-      product.costPrice =
-        product.costPrice === null || product.costPrice === '' || product.costPrice === undefined
-          ? null
-          : Number(product.costPrice);
-      if (product.costPrice !== null && (Number.isNaN(product.costPrice) || product.costPrice < 0)) {
-        product.costPrice = null;
-      }
-      product.price =
-        product.price === null || product.price === '' || product.price === undefined
-          ? null
-          : Number(product.price);
-      if (product.price !== null && (Number.isNaN(product.price) || product.price < 0)) {
-        product.price = null;
-      }
-      product.hasVariations = product.hasVariations === true;
-      product.variations = product.hasVariations
-        ? (product.variations || [])
-            .map((v) => ({
-              name: (v.name || '').trim(),
-              stock: Number(v.stock) || 0,
-            }))
-            .filter((v) => v.name)
-        : [];
+      const f = store.clone(this.createForm);
+      const product = store.normalizeProduct(f);
+      product.name = (f.name || '').trim() || 'Produto sem nome';
+      product.ref = (f.ref || '').trim() || store.suggestSku(product.category.slug, this.products);
+      product.shortDescription = (f.shortDescription || '').trim();
+      product.usage = (f.usage || '').trim();
+      product.composition = (f.composition || '').trim();
+      product.images = (f.images || []).filter(Boolean);
+      product.actives = (f.actives || []).filter(Boolean);
+      product.stock = Math.max(0, Math.floor(Number(f.stock) || 0));
+      const alert = Number(f.stockAlert);
+      product.stockAlert = Number.isFinite(alert) && alert >= 0 ? Math.floor(alert) : store.DEFAULT_STOCK_ALERT;
+      const price = this.priceOnRequest ? null : this.parseMoney(this.priceText);
+      product.price = price === null || Number.isNaN(price) ? null : price;
+      const cost = this.parseMoney(this.costText);
+      product.costPrice = cost === null || Number.isNaN(cost) ? null : cost;
+      product.badge = String(f.badge || '').trim() || null;
+      product.available = f.available !== false;
       product.draft = asDraft;
-      product.badge = product.badge?.trim() ? product.badge.trim() : null;
 
       const specs = [];
-      if (product.usage) specs.push({ label: 'Uso', value: product.usage });
-      if (product.composition) specs.push({ label: 'Composição', value: product.composition });
-      (product.specs || []).forEach((s) => {
+      const volume = (f.volume || '').trim();
+      if (volume) specs.push({ label: 'Volume', value: volume });
+      (f.extraSpecs || []).forEach((s) => {
         const label = (s.label || '').trim();
         const value = (s.value || '').trim();
-        if (!label && !value) return;
-        if (label === 'Uso' || label === 'Composição') return;
-        specs.push({ label, value });
+        if (label && value) specs.push({ label, value });
       });
+      if (product.usage) specs.push({ label: 'Uso', value: product.usage });
+      if (product.composition) specs.push({ label: 'Composição', value: product.composition });
       product.specs = specs;
+      delete product.volume;
+      delete product.extraSpecs;
 
-      if (this.editingId) {
-        product.id = this.editingId;
-        const existing = this.products.find((p) => p.id === this.editingId);
-        product.available =
-          existing && typeof existing.available === 'boolean' ? existing.available : true;
-      } else {
-        product.id = store.uniqueId(product.name || product.ref, this.products);
-        product.available = true;
-      }
+      product.id = this.editingId || store.uniqueId(product.name || product.ref, this.products);
       return product;
     },
 
+    /** Grava o produto do formulário; só atualiza a lista local se o Firebase aceitar. */
     async commitFormProduct(product) {
+      clearTimeout(this.saveTimer); // leva junto as alterações rápidas pendentes da lista
+      this.saveTimer = null;
+      const next = [...this.products];
       if (this.editingId) {
-        const idx = this.products.findIndex((p) => p.id === this.editingId);
+        const idx = next.findIndex((p) => p.id === this.editingId);
         if (idx === -1) {
           this.showFeedback('Produto não encontrado.');
           return false;
         }
-        this.products.splice(idx, 1, product);
+        next.splice(idx, 1, product);
       } else {
-        this.products.unshift(product);
+        next.unshift(product);
       }
+      this.formBusy = true;
       try {
-        await this.persist();
+        await this.persist(next);
+        this.products = next;
+        this.saveState = 'idle';
+        const dropped = [...this.originalImages, ...this.sessionUploads].filter((u) => !product.images.includes(u));
+        window.CatalogStore.deleteUnusedImages(dropped, next);
         return true;
       } catch (err) {
-        this.showFeedback(err?.message || 'Falha ao salvar no Firebase');
+        await this.handleSaveError(err);
         return false;
+      } finally {
+        this.formBusy = false;
       }
     },
 
     async saveCreateDraft() {
-      if (!this.createForm) return;
-      const ok = await this.askConfirm({
-        title: 'Salvar rascunho',
-        message: 'Salvar este produto como rascunho e voltar à lista?',
-        confirmLabel: 'Salvar rascunho',
-      });
-      if (!ok) return;
-      const product = this.buildCreateProduct(true);
-      if (!(await this.commitFormProduct(product))) return;
+      if (!this.createForm || this.formBusy) return;
+      if (!this.validateForm(false)) return;
+      if (this.isEditingPublished) {
+        const ok = await this.askConfirm({
+          title: 'Mover para rascunho',
+          message: 'O produto sai da vitrine até ser publicado de novo. Continuar?',
+          confirmLabel: 'Mover para rascunho',
+        });
+        if (!ok) return;
+      }
+      const wasPublished = this.isEditingPublished;
+      if (!(await this.commitFormProduct(this.buildCreateProduct(true)))) return;
       this.closeCreate();
-      this.showFeedback('Rascunho salvo');
+      this.showFeedback(wasPublished ? 'Produto movido para rascunho' : 'Rascunho salvo');
     },
 
     async publishCreate() {
-      if (!this.createForm) return;
-      const err = this.validateCreateStep1();
-      if (err) {
-        this.createStep = 1;
-        this.showFeedback(err);
+      if (!this.createForm || this.formBusy) return;
+      if (!this.validateForm(true)) {
+        this.showFeedback('Revise os campos destacados', 2800);
         return;
       }
-      const wasEditing = this.isEditing;
-      const ok = await this.askConfirm({
-        title: wasEditing ? 'Salvar alterações' : 'Publicar produto',
-        message: wasEditing
-          ? 'Confirmar e salvar as alterações deste produto?'
-          : 'Publicar este produto no catálogo?',
-        confirmLabel: wasEditing ? 'Salvar' : 'Publicar',
-      });
-      if (!ok) return;
+      const wasPublished = this.isEditingPublished;
       const product = this.buildCreateProduct(false);
       if (!(await this.commitFormProduct(product))) return;
       this.closeCreate();
-      this.showFeedback(wasEditing ? 'Alterações salvas' : 'Produto publicado');
+      if (window.CatalogStore.isOutOfStock(product)) {
+        this.showFeedback(`${wasPublished ? 'Alterações salvas' : 'Produto publicado'} — aparece como Esgotado (estoque 0)`, 3600);
+      } else {
+        this.showFeedback(wasPublished ? 'Alterações salvas' : 'Produto publicado');
+      }
     },
 
     async deleteCurrentProduct() {
-      if (!this.editingId) return;
+      if (!this.editingId || this.formBusy) return;
       const name = (this.createForm?.name || '').trim() || 'este produto';
       const ok = await this.askConfirm({
         title: 'Remover produto',
-        message: `Remover “${name}” do catálogo? Esta ação não pode ser desfeita aqui.`,
+        message: `Remover “${name}” do catálogo e apagar as fotos? Esta ação não pode ser desfeita. Para só tirar da vitrine, use “Mover para rascunho”.`,
         confirmLabel: 'Remover',
         danger: true,
       });
       if (!ok) return;
-      this.products = this.products.filter((p) => p.id !== this.editingId);
+      const removed = this.products.find((p) => p.id === this.editingId);
+      const next = this.products.filter((p) => p.id !== this.editingId);
+      this.formBusy = true;
       try {
-        await this.persist();
+        await this.persist(next);
+        this.products = next;
+        window.CatalogStore.deleteUnusedImages([...(removed?.images || []), ...this.sessionUploads], next);
         this.closeCreate();
         this.showFeedback('Produto removido');
       } catch (err) {
-        this.showFeedback(err?.message || 'Falha ao remover');
+        await this.handleSaveError(err);
+      } finally {
+        this.formBusy = false;
       }
     },
 

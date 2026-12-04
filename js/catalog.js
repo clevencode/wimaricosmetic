@@ -126,7 +126,17 @@ document.addEventListener('alpine:init', () => {
     },
 
     isAvailable(product) {
-      return product?.available !== false;
+      return window.CatalogStore.isAvailable(product);
+    },
+
+    availabilityLabel(product) {
+      return window.CatalogStore.isOutOfStock(product) ? 'Esgotado' : 'Indisponível';
+    },
+
+    availabilityNote(product) {
+      return window.CatalogStore.isOutOfStock(product)
+        ? 'Esgotado no momento — consulte a reposição no WhatsApp.'
+        : 'Momentaneamente indisponível — consulte no WhatsApp.';
     },
 
     get hasActiveFilters() {

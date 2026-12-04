@@ -125,58 +125,97 @@
         x-text="error"
       ></div>
 
-      <!-- Home -->
-      <section x-show="!error && view === 'home' && navTab !== 'profile'" class="home-screen viewer-screen">
-        <div x-show="loading" class="mx-auto max-w-lg space-y-3 pt-8">
+      <!-- Home: painel -->
+      <section x-show="!error && view === 'home' && navTab !== 'profile'" class="home-screen viewer-screen viewer-screen--wide">
+        <div x-show="loading" class="space-y-3 pt-4">
           <div class="skeleton-block h-4 w-28"></div>
           <div class="skeleton-block h-8 w-64"></div>
-          <div class="skeleton-block h-20 w-full rounded-2xl"></div>
-          <div class="skeleton-block h-20 w-full rounded-2xl"></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="skeleton-block h-20 rounded-2xl"></div>
+            <div class="skeleton-block h-20 rounded-2xl"></div>
+            <div class="skeleton-block h-20 rounded-2xl"></div>
+            <div class="skeleton-block h-20 rounded-2xl"></div>
+          </div>
         </div>
 
-        <div x-show="!loading" class="mx-auto max-w-lg pt-2 sm:pt-6">
-          <p class="viewer-kicker">Wimari Admin</p>
-          <h2 class="viewer-title">Home</h2>
-          <p class="mt-2 text-sm text-brand-muted">
-            O que deseja fazer?
-          </p>
-          <div class="mt-6 grid gap-3">
-            <button type="button" class="home-action" @click="goProducts()">
-              <span class="home-action__icon" aria-hidden="true">
-                <svg class="icon icon--lg" viewBox="0 0 24 24">
-                  <path d="M3 4C3.84559 4 4.66176 4.81618 5 6L7 13C7.50735 14.77574 9.1397 16 11 16H17C17.79625 16 18.60187 15.19438 19 14L20 11C20.49196 9.52412 19.47588 8 18 8H6M8 20C8 20.55228 8.44772 21 9 21C9.55228 21 10 20.55228 10 20C10 19.44772 9.55228 19 9 19C8.44772 19 8 19.44772 8 20ZM17 20C17 20.55228 17.44772 21 18 21C18.55228 21 19 20.55228 19 20C19 19.44772 18.55228 19 18 19C17.44772 19 17 19.44772 17 20Z" />
-                </svg>
-              </span>
-              <span class="home-action__copy">
-                <span class="home-action__title">Ver produtos criados</span>
-                <span class="home-action__meta" x-text="productsCountLabel"></span>
-              </span>
-            </button>
-            <button type="button" class="home-action home-action--primary" @click="openCreate()">
-              <span class="home-action__icon" aria-hidden="true">
-                <svg class="icon icon--lg" viewBox="0 0 24 24">
-                  <path d="M6 12H18M12 6V18" />
-                </svg>
-              </span>
-              <span class="home-action__copy">
-                <span class="home-action__title">Criar novo produto</span>
-                <span class="home-action__meta">Abrir formulário de cadastro</span>
-              </span>
+        <div x-show="!loading">
+          <div class="dash-head">
+            <div>
+              <p class="viewer-kicker">Wimari Admin</p>
+              <h2 class="viewer-title">Visão geral</h2>
+            </div>
+            <button type="button" class="btn btn-primary dash-head__cta" @click="openCreate()">
+              <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18M12 6V18" /></svg>
+              Novo produto
             </button>
           </div>
+
+          <div class="metric-grid">
+            <template x-for="m in dashboardMetrics" :key="m.status">
+              <button type="button" class="metric" :class="'metric--' + m.tone" @click="openProductsWith(m.status)">
+                <span class="metric__value" x-text="m.value"></span>
+                <span class="metric__label" x-text="m.label"></span>
+              </button>
+            </template>
+          </div>
+
+          <section class="attention" aria-labelledby="attention-title">
+            <div class="attention__head">
+              <h3 id="attention-title" class="attention__title">Precisa de atenção</h3>
+              <span class="attention__count" x-show="attentionItems.length" x-text="attentionItems.length"></span>
+            </div>
+            <p x-show="attentionItems.length === 0" class="attention__empty">
+              Tudo em ordem: produtos completos e com estoque.
+            </p>
+            <ul x-show="attentionItems.length" class="attention__list">
+              <template x-for="item in attentionItems.slice(0, 6)" :key="item.product.id">
+                <li>
+                  <button type="button" class="attention__item" @click="openEdit(item.product)">
+                    <template x-if="hasPhoto(item.product)">
+                      <img :src="item.product.images.find((u) => u)" alt="" class="attention__thumb" loading="lazy" @error="onImageError($event)" />
+                    </template>
+                    <template x-if="!hasPhoto(item.product)">
+                      <span class="attention__thumb attention__thumb--empty" aria-hidden="true"></span>
+                    </template>
+                    <span class="attention__copy">
+                      <span class="attention__name" x-text="productTitle(item.product)"></span>
+                      <span class="attention__reason" :class="'attention__reason--' + item.tone" x-text="item.reason"></span>
+                    </span>
+                    <svg class="icon icon--sm attention__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8L14 12L10 16" /></svg>
+                  </button>
+                </li>
+              </template>
+            </ul>
+            <button x-show="attentionItems.length > 6" type="button" class="link-btn mt-3" @click="goProducts()">
+              Ver todos os produtos
+            </button>
+          </section>
         </div>
       </section>
 
-      <!-- Visualizador de Produtos Criados -->
-      <section x-show="!error && view === 'products' && navTab !== 'profile'" class="viewer-screen">
-        <header class="mb-4">
-          <p class="viewer-kicker">Wimari Admin</p>
-          <h2 class="viewer-title">
-            Produtos (<span x-text="productsHeaderCount">0</span>)
-          </h2>
+      <!-- Lista de produtos -->
+      <section x-show="!error && view === 'products' && navTab !== 'profile'" class="viewer-screen viewer-screen--wide">
+        <header class="products-head mb-4">
+          <div>
+            <p class="viewer-kicker">Wimari Admin</p>
+            <h2 class="viewer-title">
+              Produtos <span class="viewer-title__count" x-text="products.length"></span>
+            </h2>
+          </div>
+          <p
+            x-show="saveStateLabel"
+            x-cloak
+            class="save-state"
+            :class="'save-state--' + saveState"
+            role="status"
+            aria-live="polite"
+          >
+            <span x-text="saveStateLabel"></span>
+            <button x-show="saveState === 'error'" type="button" class="save-state__retry" @click="flushSave()">Tentar de novo</button>
+          </p>
         </header>
 
-        <div class="search-bar mb-4" @keydown.escape.window="filterMenuOpen && closeFilterMenu()">
+        <div class="search-bar mb-3" @keydown.escape.window="filterMenuOpen && closeFilterMenu()">
           <svg class="icon icon--md search-bar__icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 10C3 13.86599 6.13401 17 10 17C13.86599 17 17 13.86599 17 10C17 6.13401 13.86599 3 10 3C6.13401 3 3 6.13401 3 10ZM15 15L21 21" />
           </svg>
@@ -185,7 +224,7 @@
             id="viewer-search"
             type="search"
             class="search-bar__input"
-            placeholder="Buscar produto..."
+            placeholder="Buscar por nome ou SKU..."
             x-model.debounce.120ms="searchQuery"
             autocomplete="off"
           />
@@ -193,14 +232,13 @@
             <button
               type="button"
               class="search-bar__filter-btn"
-              :class="{ 'search-bar__filter-btn--active': filterMenuOpen || quickFilter !== 'all' }"
+              :class="{ 'search-bar__filter-btn--active': filterMenuOpen || hasMenuFilters }"
               @click="toggleFilterMenu()"
               :aria-expanded="filterMenuOpen"
               aria-haspopup="menu"
               aria-controls="filter-menu"
-              :aria-label="quickFilterLabel === 'Todos' ? 'Filtrar' : ('Filtro: ' + quickFilterLabel)"
             >
-              Filtrar
+              Ordenar e filtrar
             </button>
             <div
               id="filter-menu"
@@ -209,30 +247,66 @@
               x-transition
               class="filter-menu"
               role="menu"
-              aria-label="Opções de filtro"
+              aria-label="Ordenar e filtrar"
             >
-              <p class="filter-menu__label">Filtrar por</p>
-              <button type="button" role="menuitem" class="filter-menu__item" :class="{ 'filter-menu__item--on': quickFilter === 'all' }" @click="applyQuickFilter('all')">Todos</button>
-              <button type="button" role="menuitem" class="filter-menu__item" :class="{ 'filter-menu__item--on': quickFilter === 'active' }" @click="applyQuickFilter('active')">Ativos</button>
-              <button type="button" role="menuitem" class="filter-menu__item" :class="{ 'filter-menu__item--on': quickFilter === 'low_stock' }" @click="applyQuickFilter('low_stock')">Estoque baixo</button>
-              <button type="button" role="menuitem" class="filter-menu__item" :class="{ 'filter-menu__item--on': quickFilter === 'drafts' }" @click="applyQuickFilter('drafts')">Rascunhos</button>
+              <p class="filter-menu__label">Ordenar por</p>
+              <template x-for="opt in sortOptions" :key="opt.value">
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  class="filter-menu__item"
+                  :class="{ 'filter-menu__item--on': sortBy === opt.value }"
+                  :aria-checked="sortBy === opt.value"
+                  @click="setSort(opt.value)"
+                  x-text="opt.label"
+                ></button>
+              </template>
               <p class="filter-menu__label filter-menu__label--gap">Categoria</p>
+              <button
+                type="button"
+                role="menuitemradio"
+                class="filter-menu__item"
+                :class="{ 'filter-menu__item--on': categoryFilter === 'all' }"
+                :aria-checked="categoryFilter === 'all'"
+                @click="setCategoryFilter('all')"
+              >
+                Todas as categorias
+              </button>
               <template x-for="cat in categories" :key="cat.slug">
                 <button
                   type="button"
-                  role="menuitem"
+                  role="menuitemradio"
                   class="filter-menu__item"
-                  :class="{ 'filter-menu__item--on': quickFilter === ('cat:' + cat.slug) }"
-                  @click="applyQuickFilter('cat:' + cat.slug)"
+                  :class="{ 'filter-menu__item--on': categoryFilter === cat.slug }"
+                  :aria-checked="categoryFilter === cat.slug"
+                  @click="setCategoryFilter(cat.slug)"
                   x-text="cat.label"
                 ></button>
               </template>
             </div>
           </div>
         </div>
-        <p x-show="quickFilter !== 'all'" class="filter-active-hint mb-3" x-cloak>
-          Filtro: <span x-text="quickFilterLabel"></span>
-          <button type="button" class="filter-active-hint__clear" @click="applyQuickFilter('all')">Limpar</button>
+
+        <div class="status-chips mb-3" role="tablist" aria-label="Filtrar por status">
+          <template x-for="f in statusFilters" :key="f.value">
+            <button
+              type="button"
+              role="tab"
+              class="status-chip"
+              :class="{ 'status-chip--on': statusFilter === f.value }"
+              :aria-selected="statusFilter === f.value"
+              @click="statusFilter = f.value"
+            >
+              <span x-text="f.label"></span>
+              <span class="status-chip__count" x-text="statusCounts[f.value]"></span>
+            </button>
+          </template>
+        </div>
+
+        <p x-show="hasMenuFilters" class="filter-active-hint mb-3" x-cloak>
+          <span x-show="categoryFilter !== 'all'">Categoria: <strong x-text="categoryFilterLabel"></strong></span>
+          <span x-show="sortBy !== 'recent'">Ordem: <strong x-text="sortOptions.find((o) => o.value === sortBy)?.label"></strong></span>
+          <button type="button" class="filter-active-hint__clear" @click="categoryFilter = 'all'; sortBy = 'recent'">Limpar</button>
         </p>
 
         <div x-show="loading" class="product-list" aria-hidden="true">
@@ -253,13 +327,24 @@
           <div x-show="filteredProducts.length === 0" class="empty-state">
             <p class="font-semibold text-brand-ink">Nenhum produto encontrado</p>
             <p class="mt-1 text-sm text-brand-muted">Ajuste a busca ou os filtros, ou crie um novo produto.</p>
-            <button type="button" class="btn btn-primary mt-5" @click="openCreate()">Criar novo produto</button>
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+              <button type="button" class="btn btn-ghost" @click="clearAllFilters()">Limpar filtros</button>
+              <button type="button" class="btn btn-primary" @click="openCreate()">Criar novo produto</button>
+            </div>
           </div>
 
           <div x-show="filteredProducts.length > 0" class="product-list">
+            <div class="product-list__head" aria-hidden="true">
+              <span></span>
+              <span>Produto</span>
+              <span>Status</span>
+              <span>Estoque</span>
+              <span>Disponível</span>
+              <span></span>
+            </div>
             <template x-for="product in filteredProducts" :key="product.id">
-              <article class="product-card">
-                <button type="button" class="text-left" @click="openEdit(product)" :aria-label="'Abrir ' + productTitle(product)">
+              <article class="product-card" :class="isDraft(product) && 'product-card--draft'">
+                <button type="button" class="product-card__media" @click="openEdit(product)" :aria-label="'Editar ' + productTitle(product)" tabindex="-1">
                   <template x-if="hasPhoto(product)">
                     <img
                       :src="product.images.find((u) => u)"
@@ -274,34 +359,68 @@
                   </template>
                 </button>
 
-                <div class="min-w-0">
-                  <button type="button" class="w-full text-left" @click="openEdit(product)">
-                    <h3 class="product-card__name" x-text="productTitle(product)"></h3>
-                    <p class="product-card__sku">SKU: <span x-text="product.ref || '—'"></span></p>
-                    <p class="product-card__meta">
-                      <span x-text="formatPrice(product.price)"></span>
-                      ·
-                      <span x-text="formatStock(product)"></span>
-                    </p>
-                  </button>
+                <button type="button" class="product-card__info" @click="openEdit(product)">
+                  <h3 class="product-card__name" x-text="productTitle(product)"></h3>
+                  <p class="product-card__sku">
+                    SKU <span x-text="product.ref || '—'"></span>
+                    <span x-show="product.category?.label"> · <span x-text="product.category?.label"></span></span>
+                  </p>
+                  <p class="product-card__meta" x-text="formatPrice(product.price)"></p>
+                </button>
 
-                  <div class="product-card__badges">
-                    <span x-show="isActive(product)" class="status-badge status-badge--ok">• Ativo</span>
-                    <span
-                      x-show="isLowStock(product)"
-                      class="status-badge status-badge--warn"
-                      x-text="'⚠ Estoque Baixo (' + (Number(product.stock) || 0) + ' un.)'"
-                    ></span>
-                    <span x-show="isDraft(product)" class="status-badge status-badge--draft">Rascunho</span>
-                    <template x-for="gap in draftGaps(product)" :key="gap">
-                      <span x-show="isDraft(product)" class="status-badge status-badge--warn" x-text="'⚠ ' + gap"></span>
-                    </template>
+                <div class="product-card__badges">
+                  <template x-for="b in productBadges(product)" :key="b.key">
+                    <span class="status-badge" :class="'status-badge--' + b.tone" x-text="b.label"></span>
+                  </template>
+                </div>
+
+                <div class="product-card__stock">
+                  <span class="product-card__control-label">Estoque</span>
+                  <div class="qty" role="group" :aria-label="'Estoque de ' + productTitle(product)">
+                    <button type="button" class="qty__btn" @click="adjustStock(product, -1)" :disabled="stockOf(product) <= 0" aria-label="Diminuir estoque">
+                      <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18" /></svg>
+                    </button>
+                    <input
+                      type="number"
+                      class="qty__input"
+                      inputmode="numeric"
+                      min="0"
+                      step="1"
+                      :value="stockOf(product)"
+                      @change="setStock(product, $event.target.value); $event.target.value = stockOf(product)"
+                      @keydown.enter="$event.target.blur()"
+                      aria-label="Quantidade em estoque"
+                    />
+                    <button type="button" class="qty__btn" @click="adjustStock(product, 1)" aria-label="Aumentar estoque">
+                      <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18M12 6V18" /></svg>
+                    </button>
                   </div>
+                </div>
+
+                <div class="product-card__avail">
+                  <template x-if="!isDraft(product)">
+                    <label class="avail-switch">
+                      <span class="product-card__control-label">Disponível</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        class="toggle"
+                        :aria-checked="String(product.available !== false)"
+                        :aria-label="'Disponível para venda: ' + productTitle(product)"
+                        @click="toggleAvailable(product)"
+                      >
+                        <span class="toggle__knob"></span>
+                      </button>
+                    </label>
+                  </template>
+                  <template x-if="isDraft(product)">
+                    <span class="product-card__hint">Fora da vitrine</span>
+                  </template>
                 </div>
 
                 <button
                   type="button"
-                  class="edit-icon-btn"
+                  class="edit-icon-btn product-card__edit"
                   @click="openEdit(product)"
                   :aria-label="'Editar ' + (product.name || 'produto')"
                 >
@@ -312,7 +431,6 @@
               </article>
             </template>
           </div>
-
         </div>
       </section>
 
@@ -324,176 +442,380 @@
         <button type="button" class="btn btn-primary mt-5" @click="logout()">Sair</button>
       </section>
 
-      <!-- Criar Novo Produto (stepper) -->
+      <!-- Formulário de produto (criar + editar) -->
       <section x-show="!error && view === 'create' && createForm" class="create-screen" x-cloak>
-        <div class="create-top">
-          <div class="create-top__row">
-            <button type="button" class="create-top__back" @click="createBack()" aria-label="Voltar">
-              <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8L10 12L14 16" /></svg>
-            </button>
-            <button
-              type="button"
-              x-show="isEditing"
-              class="create-top__remove"
-              @click="deleteCurrentProduct()"
-            >
-              Remover
-            </button>
-          </div>
-          <p class="create-top__kicker">Wimari Admin</p>
-          <h2 class="create-top__title" x-text="formTitle">Novo Produto</h2>
-          <div class="stepper" aria-hidden="true">
-            <span class="stepper__dot" :class="createStep >= 1 ? (createStep === 1 ? 'stepper__dot--current' : 'stepper__dot--done') : ''">1</span>
-            <span class="stepper__line" :class="createStep > 1 && 'stepper__line--done'"></span>
-            <span class="stepper__dot" :class="createStep >= 2 ? (createStep === 2 ? 'stepper__dot--current' : 'stepper__dot--done') : ''">2</span>
-            <span class="stepper__line" :class="createStep > 2 && 'stepper__line--done'"></span>
-            <span class="stepper__dot" :class="createStep === 3 && 'stepper__dot--current'">3</span>
-          </div>
-          <p class="stepper__caption" x-text="createStepLabel"></p>
-        </div>
+        <template x-if="createForm">
+          <div>
+            <div class="create-top">
+              <div class="create-top__inner">
+                <div class="create-top__row">
+                  <button type="button" class="create-top__back" @click="createBack()" aria-label="Voltar para a lista">
+                    <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8L10 12L14 16" /></svg>
+                  </button>
+                  <div x-show="isEditing" class="create-top__tools">
+                    <button type="button" class="create-top__tool" @click="duplicateCurrentProduct()">Duplicar</button>
+                    <button type="button" class="create-top__remove" @click="deleteCurrentProduct()">Remover</button>
+                  </div>
+                </div>
+                <h2 class="create-top__title" x-text="formTitle"></h2>
+                <p class="create-top__status">
+                  <span x-text="formStatusLabel"></span>
+                  <span x-show="isFormDirty" class="create-top__dirty">· alterações não salvas</span>
+                </p>
+                <ul class="checklist" aria-label="Itens para publicar">
+                  <template x-for="item in publishChecklist" :key="item.key">
+                    <li class="checklist__item" :class="item.done && 'checklist__item--done'">
+                      <span class="checklist__mark" aria-hidden="true" x-text="item.done ? '✓' : ''"></span>
+                      <span x-text="item.label"></span>
+                      <span class="sr-only" x-text="item.done ? '(pronto)' : '(pendente)'"></span>
+                    </li>
+                  </template>
+                  <li class="checklist__count"><span x-text="publishReadyCount"></span>/<span x-text="publishChecklist.length"></span> para publicar</li>
+                </ul>
+              </div>
+            </div>
 
-        <div class="create-body space-y-5">
-          <!-- Passo 1 -->
-          <div x-show="createStep === 1" class="space-y-5">
-            <div>
-              <p class="create-section-title">Fotos do Produto (<span x-text="createPhotoCount">0</span>/5)</p>
-              <div class="photo-rail">
-                <template x-for="(img, index) in createForm.images" :key="index">
-                  <div class="photo-thumb">
-                    <img :src="img" alt="" @error="onImageError($event)" />
-                    <span x-show="index === 0" class="photo-thumb__badge">Capa</span>
-                    <div class="photo-thumb__actions">
-                      <button type="button" @click="moveCreateImage(index, -1)" aria-label="Mover para cima">
-                        <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 14L12 10L8 14" /></svg>
-                      </button>
-                      <button type="button" @click="removeCreateImage(index)" aria-label="Remover">
+            <div class="create-body">
+              <!-- Fotos -->
+              <section class="form-card" aria-labelledby="sec-photos">
+                <div class="form-card__head">
+                  <h3 id="sec-photos" class="form-card__title">Fotos <span class="req" aria-hidden="true">*</span></h3>
+                  <span class="form-card__meta"><span x-text="formPhotoCount"></span>/5</span>
+                </div>
+                <p class="field-hint">A primeira foto é a capa. Arraste para reordenar ou use as setas. Ideal: quadrada, fundo claro, boa luz.</p>
+
+                <div
+                  id="field-photos"
+                  tabindex="-1"
+                  class="photo-grid"
+                  :class="{ 'photo-grid--drop': photoDropActive, 'photo-grid--error': formErrors.photos }"
+                  @dragover="onPhotoDragOver($event)"
+                  @dragleave.self="photoDropActive = false"
+                  @drop="onPhotoDrop($event)"
+                >
+                  <template x-for="(img, index) in createForm.images" :key="img">
+                    <figure
+                      class="photo-tile"
+                      :class="{ 'photo-tile--dragging': dragIndex === index }"
+                      draggable="true"
+                      @dragstart="onPhotoDragStart(index, $event)"
+                      @dragend="dragIndex = null"
+                      @drop.stop="onPhotoDrop($event, index)"
+                    >
+                      <img :src="img" :alt="'Foto ' + (index + 1) + ' de ' + (createForm.name || 'produto')" @error="onImageError($event)" />
+                      <span x-show="index === 0" class="photo-tile__badge">Capa</span>
+                      <div class="photo-tile__actions">
+                        <button type="button" @click="moveCreateImage(index, index - 1)" :disabled="index === 0" aria-label="Mover para a esquerda">
+                          <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8L10 12L14 16" /></svg>
+                        </button>
+                        <button type="button" x-show="index > 0" @click="makeCover(index)" aria-label="Definir como capa" class="photo-tile__cover">Capa</button>
+                        <button type="button" @click="moveCreateImage(index, index + 1)" :disabled="index === createForm.images.length - 1" aria-label="Mover para a direita">
+                          <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8L14 12L10 16" /></svg>
+                        </button>
+                      </div>
+                      <button type="button" @click="removeCreateImage(index)" aria-label="Remover foto" class="photo-tile__remove">
                         <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" /></svg>
                       </button>
-                      <button type="button" @click="moveCreateImage(index, 1)" aria-label="Mover para baixo">
-                        <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10L12 14L16 10" /></svg>
+                    </figure>
+                  </template>
+
+                  <template x-for="job in photoJobs" :key="job.id">
+                    <div class="photo-job" :class="job.status === 'error' && 'photo-job--error'" role="status">
+                      <span x-show="job.status !== 'error'" class="photo-add__spinner" aria-hidden="true"></span>
+                      <span class="photo-job__label" x-text="photoJobLabel(job)"></span>
+                      <span x-show="job.status === 'error'" class="photo-job__msg" x-text="job.message"></span>
+                      <div x-show="job.status === 'error'" class="photo-job__actions">
+                        <button type="button" @click="retryPhotoJob(job)">Tentar de novo</button>
+                        <button type="button" @click="dismissPhotoJob(job)">Descartar</button>
+                      </div>
+                    </div>
+                  </template>
+
+                  <label x-show="photoSlotsLeft > 0" class="photo-add">
+                    <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18M12 6V18" /></svg>
+                    <span>Adicionar fotos</span>
+                    <span class="photo-add__hint">ou arraste aqui</span>
+                    <input type="file" class="sr-only" accept="image/*" multiple @change="onPhotoFilesSelected($event)" />
+                  </label>
+                </div>
+                <p x-show="formErrors.photos" class="field-error" x-text="formErrors.photos"></p>
+              </section>
+
+              <!-- Informações -->
+              <section class="form-card" aria-labelledby="sec-info">
+                <h3 id="sec-info" class="form-card__title">Informações</h3>
+
+                <div class="field">
+                  <label class="admin-label" for="field-name">Nome do produto <span class="req" aria-hidden="true">*</span></label>
+                  <input
+                    id="field-name"
+                    type="text"
+                    class="admin-field"
+                    :class="formErrors.name && 'admin-field--error'"
+                    placeholder="Ex.: Sérum Vitamina C Pura"
+                    maxlength="90"
+                    x-model="createForm.name"
+                    @input="delete formErrors.name"
+                    :aria-invalid="Boolean(formErrors.name)"
+                  />
+                  <p x-show="formErrors.name" class="field-error" x-text="formErrors.name"></p>
+                </div>
+
+                <div class="field">
+                  <p class="admin-label">Categoria</p>
+                  <div class="cat-pills" role="radiogroup" aria-label="Categoria">
+                    <template x-for="cat in categories" :key="cat.slug">
+                      <button
+                        type="button"
+                        role="radio"
+                        class="cat-pill"
+                        :class="createForm.category.slug === cat.slug && 'cat-pill--on'"
+                        :aria-checked="String(createForm.category.slug === cat.slug)"
+                        @click="selectCreateCategory(cat.slug)"
+                        x-text="cat.label"
+                      ></button>
+                    </template>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="field">
+                    <label class="admin-label" for="field-ref">SKU</label>
+                    <input
+                      id="field-ref"
+                      type="text"
+                      class="admin-field"
+                      :class="formErrors.ref && 'admin-field--error'"
+                      x-model="createForm.ref"
+                      @input="onSkuInput()"
+                      placeholder="WM-SK-001"
+                      :aria-invalid="Boolean(formErrors.ref)"
+                    />
+                    <p x-show="!formErrors.ref" class="field-hint">Sugerido pela categoria</p>
+                    <p x-show="formErrors.ref" class="field-error" x-text="formErrors.ref"></p>
+                  </div>
+                  <div class="field">
+                    <label class="admin-label" for="field-volume">Volume / conteúdo</label>
+                    <input id="field-volume" type="text" class="admin-field" placeholder="Ex.: 30 ml" maxlength="30" x-model="createForm.volume" />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <p class="admin-label">Selo de destaque</p>
+                  <div class="cat-pills" role="radiogroup" aria-label="Selo de destaque">
+                    <button type="button" role="radio" class="cat-pill" :class="!createForm.badge && 'cat-pill--on'" :aria-checked="String(!createForm.badge)" @click="setBadge(null)">Nenhum</button>
+                    <template x-for="b in badgeOptions" :key="b">
+                      <button
+                        type="button"
+                        role="radio"
+                        class="cat-pill"
+                        :class="createForm.badge === b && 'cat-pill--on'"
+                        :aria-checked="String(createForm.badge === b)"
+                        @click="setBadge(b)"
+                        x-text="b"
+                      ></button>
+                    </template>
+                  </div>
+                  <p class="field-hint">Aparece sobre a foto na vitrine.</p>
+                </div>
+              </section>
+
+              <!-- Descrição -->
+              <section class="form-card" aria-labelledby="sec-desc">
+                <h3 id="sec-desc" class="form-card__title">Descrição</h3>
+
+                <div class="field">
+                  <div class="field__label-row">
+                    <label class="admin-label" for="field-description">Descrição curta <span class="req" aria-hidden="true">*</span></label>
+                    <span class="field-counter" :class="descriptionLength > 300 && 'field-counter--warn'"><span x-text="descriptionLength"></span>/400</span>
+                  </div>
+                  <textarea
+                    id="field-description"
+                    rows="4"
+                    maxlength="400"
+                    class="admin-field resize-y"
+                    :class="formErrors.description && 'admin-field--error'"
+                    placeholder="O que é, para quem é e o principal benefício. Ex.: Sérum leve com vitamina C que uniformiza o tom e ilumina a pele."
+                    x-model="createForm.shortDescription"
+                    @input="delete formErrors.description"
+                    :aria-invalid="Boolean(formErrors.description)"
+                  ></textarea>
+                  <p x-show="!formErrors.description" class="field-hint">Ideal entre 80 e 300 caracteres: frases curtas, sem repetir o nome.</p>
+                  <p x-show="formErrors.description" class="field-error" x-text="formErrors.description"></p>
+                </div>
+
+                <div class="field">
+                  <p class="admin-label">Destaques</p>
+                  <div class="cat-pills">
+                    <template x-for="opt in activeOptions" :key="opt">
+                      <button
+                        type="button"
+                        class="cat-pill"
+                        :class="isActiveSelected(opt) && 'cat-pill--on'"
+                        :aria-pressed="String(isActiveSelected(opt))"
+                        @click="toggleActive(opt)"
+                        x-text="opt"
+                      ></button>
+                    </template>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label class="admin-label" for="field-usage">Modo de uso</label>
+                  <textarea id="field-usage" rows="2" maxlength="300" class="admin-field resize-y" placeholder="Ex.: Manhã e noite, após a limpeza." x-model="createForm.usage"></textarea>
+                </div>
+
+                <div class="field">
+                  <label class="admin-label" for="field-composition">Composição / ativos</label>
+                  <textarea id="field-composition" rows="2" maxlength="400" class="admin-field resize-y" placeholder="Ex.: Vitamina C 10%, ácido hialurônico." x-model="createForm.composition"></textarea>
+                </div>
+
+                <div class="field">
+                  <p class="admin-label">Ficha técnica</p>
+                  <div class="space-y-2">
+                    <template x-for="(spec, i) in createForm.extraSpecs" :key="i">
+                      <div class="spec-row">
+                        <input type="text" class="admin-field" placeholder="Ex.: Textura" maxlength="30" x-model="spec.label" :aria-label="'Nome da informação ' + (i + 1)" />
+                        <input type="text" class="admin-field" placeholder="Ex.: Gel-creme leve" maxlength="80" x-model="spec.value" :aria-label="'Valor da informação ' + (i + 1)" />
+                        <button type="button" class="spec-row__remove" @click="removeExtraSpec(i)" aria-label="Remover informação">
+                          <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" /></svg>
+                        </button>
+                      </div>
+                    </template>
+                  </div>
+                  <button type="button" class="link-btn mt-2" @click="addExtraSpec()">+ Adicionar informação</button>
+                  <p class="field-hint">Aparece na lista de detalhes do produto (ex.: textura, prazo de envio).</p>
+                </div>
+              </section>
+
+              <!-- Preço -->
+              <section class="form-card" aria-labelledby="sec-price">
+                <h3 id="sec-price" class="form-card__title">Preço</h3>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="field">
+                    <label class="admin-label" for="field-price">Preço de venda <span x-show="!priceOnRequest" class="req" aria-hidden="true">*</span></label>
+                    <div class="money-field" :class="{ 'money-field--error': formErrors.price, 'money-field--disabled': priceOnRequest }">
+                      <span class="money-field__prefix" aria-hidden="true">R$</span>
+                      <input
+                        id="field-price"
+                        type="text"
+                        inputmode="decimal"
+                        class="money-field__input"
+                        placeholder="0,00"
+                        x-model="priceText"
+                        :disabled="priceOnRequest"
+                        @input="delete formErrors.price"
+                        @blur="normalizeMoneyField('priceText')"
+                        :aria-invalid="Boolean(formErrors.price)"
+                      />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="admin-label" for="field-cost">Preço de custo</label>
+                    <div class="money-field" :class="formErrors.cost && 'money-field--error'">
+                      <span class="money-field__prefix" aria-hidden="true">R$</span>
+                      <input
+                        id="field-cost"
+                        type="text"
+                        inputmode="decimal"
+                        class="money-field__input"
+                        placeholder="Opcional"
+                        x-model="costText"
+                        @input="delete formErrors.cost"
+                        @blur="normalizeMoneyField('costText')"
+                        :aria-invalid="Boolean(formErrors.cost)"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <p x-show="formErrors.price" class="field-error" x-text="formErrors.price"></p>
+                <p x-show="formErrors.cost" class="field-error" x-text="formErrors.cost"></p>
+                <label class="check-row">
+                  <input type="checkbox" :checked="priceOnRequest" @change="togglePriceOnRequest()" />
+                  <span>Preço sob consulta (a vitrine mostra “Sob consulta”)</span>
+                </label>
+                <p x-show="formMargin" class="margin-hint" :class="formMargin?.negative && 'margin-hint--neg'" x-cloak>
+                  Margem estimada: <span x-text="formMargin?.pct"></span>% · <span x-text="formMargin?.profit"></span> por unidade
+                </p>
+              </section>
+
+              <!-- Estoque e disponibilidade -->
+              <section class="form-card" aria-labelledby="sec-stock">
+                <h3 id="sec-stock" class="form-card__title">Estoque e disponibilidade</h3>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="field">
+                    <label class="admin-label" for="field-stock">Quantidade</label>
+                    <div class="qty qty--lg">
+                      <button type="button" class="qty__btn" @click="bumpStock(-1)" :disabled="!(createForm.stock > 0)" aria-label="Diminuir">
+                        <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18" /></svg>
+                      </button>
+                      <input id="field-stock" type="number" inputmode="numeric" min="0" step="1" class="qty__input" x-model.number="createForm.stock" />
+                      <button type="button" class="qty__btn" @click="bumpStock(1)" aria-label="Aumentar">
+                        <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18M12 6V18" /></svg>
                       </button>
                     </div>
                   </div>
-                </template>
-                <label x-show="createPhotoCount < 5" class="photo-add" :class="uploadingPhotos && 'opacity-60'">
-                  <svg x-show="!uploadingPhotos" class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18M12 6V18" /></svg>
-                  <span x-show="uploadingPhotos" class="photo-add__spinner" aria-hidden="true"></span>
-                  <span x-text="uploadingPhotos ? (photoProcessLabel || 'Otimizando…') : 'Adicionar'"></span>
-                  <input
-                    type="file"
-                    class="sr-only"
-                    accept="image/*"
-                    capture="environment"
-                    multiple
-                    @change="onPhotoFilesSelected($event)"
-                  />
-                </label>
-              </div>
-            </div>
+                  <div class="field">
+                    <label class="admin-label" for="field-alert">Alerta de estoque baixo</label>
+                    <input id="field-alert" type="number" inputmode="numeric" min="0" step="1" class="admin-field" x-model.number="createForm.stockAlert" />
+                    <p class="field-hint">Avisa quando chegar a este número.</p>
+                  </div>
+                </div>
 
-            <div>
-              <label class="admin-label" for="c-name">Nome do Produto</label>
-              <input
-                id="c-name"
-                type="text"
-                class="admin-field"
-                placeholder="Sérum Vitamina C Pura - 30ml"
-                x-model="createForm.name"
-              />
-            </div>
-
-            <div>
-              <p class="admin-label">Categoria</p>
-              <div class="cat-pills">
-                <template x-for="cat in categories" :key="cat.slug">
+                <div class="switch-row">
+                  <div>
+                    <p class="switch-row__title">Disponível para venda</p>
+                    <p class="field-hint" x-show="!(createForm.stock > 0)">Com estoque 0 aparece como “Esgotado”.</p>
+                    <p class="field-hint" x-show="createForm.stock > 0 && createForm.available === false">A vitrine mostra “Indisponível”.</p>
+                    <p class="field-hint" x-show="createForm.stock > 0 && createForm.available !== false">Clientes podem pedir orçamento.</p>
+                  </div>
                   <button
                     type="button"
-                    class="cat-pill"
-                    :class="createForm.category.slug === cat.slug && 'cat-pill--on'"
-                    @click="selectCreateCategory(cat.slug)"
-                    x-text="cat.label"
-                  ></button>
-                </template>
-              </div>
-            </div>
-
-            <div>
-              <label class="admin-label" for="c-sku">SKU</label>
-              <input
-                id="c-sku"
-                type="text"
-                class="admin-field"
-                x-model="createForm.ref"
-                @input="onSkuInput()"
-                placeholder="WM-SK-001"
-              />
-            </div>
-          </div>
-
-          <!-- Passo 2 -->
-          <div x-show="createStep === 2" class="space-y-5">
-            <div>
-              <label class="admin-label" for="c-desc">Descrição e Benefícios</label>
-              <textarea
-                id="c-desc"
-                rows="8"
-                class="admin-field resize-y"
-                placeholder="Descreva o produto, textura e benefícios…"
-                x-model="createForm.shortDescription"
-              ></textarea>
-            </div>
-          </div>
-
-          <!-- Passo 3 -->
-          <div x-show="createStep === 3" class="space-y-5">
-            <div>
-              <p class="create-section-title">Precificação</p>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="admin-label" for="c-price">Preço de Venda (R$)</label>
-                  <input id="c-price" type="number" min="0" step="0.01" class="admin-field" x-model.number="createForm.price" />
+                    role="switch"
+                    class="toggle"
+                    :aria-checked="String(createForm.available !== false)"
+                    aria-label="Disponível para venda"
+                    @click="createForm.available = createForm.available === false"
+                  >
+                    <span class="toggle__knob"></span>
+                  </button>
                 </div>
-                <div>
-                  <label class="admin-label" for="c-cost">Preço de Custo (R$)</label>
-                  <input id="c-cost" type="number" min="0" step="0.01" class="admin-field" x-model.number="createForm.costPrice" placeholder="Opcional" />
+              </section>
+
+              <!-- Prévia -->
+              <section class="form-card" aria-labelledby="sec-preview">
+                <h3 id="sec-preview" class="form-card__title">Prévia na vitrine</h3>
+                <div class="preview-card">
+                  <div class="preview-card__media">
+                    <template x-if="createForm.images.length">
+                      <img :src="createForm.images[0]" alt="" @error="onImageError($event)" />
+                    </template>
+                    <span x-show="!createForm.images.length" class="preview-card__empty">sem foto</span>
+                    <span x-show="previewBadge(previewProduct)" class="preview-card__badge" x-text="previewBadge(previewProduct)"></span>
+                  </div>
+                  <div class="preview-card__body">
+                    <p class="preview-card__cat" x-text="createForm.category?.label"></p>
+                    <p class="preview-card__name" x-text="createForm.name || 'Nome do produto'"></p>
+                    <p class="preview-card__price" x-text="formatPrice(previewProduct.price)"></p>
+                  </div>
                 </div>
-              </div>
-              <p x-show="createMargin" class="margin-hint" x-cloak>
-                Margem estimada:
-                <span x-text="createMargin?.pct"></span>% ·
-                <span x-text="createMargin?.profit"></span>
-              </p>
+              </section>
             </div>
 
-            <div>
-              <p class="create-section-title">Controle de Estoque</p>
-              <label class="admin-label">Quantidade em Estoque</label>
-              <div class="stock-stepper">
-                <button type="button" @click="bumpStock(-1)" aria-label="Diminuir">
-                  <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18" /></svg>
-                </button>
-                <input type="number" min="0" step="1" class="admin-field" x-model.number="createForm.stock" />
-                <button type="button" @click="bumpStock(1)" aria-label="Aumentar">
-                  <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18M12 6V18" /></svg>
-                </button>
-              </div>
-              <div class="mt-3">
-                <label class="admin-label" for="c-alert">Alerta de estoque mínimo</label>
-                <input id="c-alert" type="number" min="0" step="1" class="admin-field" x-model.number="createForm.stockAlert" />
-                <p class="mt-1 text-xs text-brand-muted">Padrão: 5 un.</p>
+            <div class="create-footer">
+              <div class="create-footer__actions">
+                <button type="button" class="btn btn-ghost create-footer__draft" @click="saveCreateDraft()" :disabled="formBusy" x-text="formDraftLabel"></button>
+                <button
+                  type="button"
+                  class="btn btn-primary create-footer__primary"
+                  @click="publishCreate()"
+                  :disabled="formBusy || (isEditingPublished && !isFormDirty)"
+                  x-text="formPrimaryLabel"
+                ></button>
               </div>
             </div>
           </div>
-        </div>
-
-        <div class="create-footer">
-          <div class="create-footer__actions">
-            <button type="button" class="btn btn-ghost create-footer__draft" @click="saveCreateDraft()">
-              Salvar rascunho
-            </button>
-            <button type="button" class="btn btn-primary create-footer__primary" @click="createPrimaryAction()" x-text="createPrimaryLabel"></button>
-          </div>
-        </div>
+        </template>
       </section>
     </main>
 
@@ -522,14 +844,14 @@
           </svg>
         </button>
       </div>
-      <button type="button" class="bottom-nav__item" :class="{ 'bottom-nav__item--active': navTab === 'orders' }" @click="setNav('orders')">
+      <a href="../" target="_blank" rel="noopener noreferrer" class="bottom-nav__item">
         <span class="bottom-nav__icon-wrap" aria-hidden="true">
           <svg class="icon icon--lg" viewBox="0 0 24 24">
-            <path d="M5 10C5 7.79086 6.79086 6 9 6H15C17.20914 6 19 7.79086 19 10V17C19 19.20914 17.20914 21 15 21H9C6.79086 21 5 19.20914 5 17ZM9 6C9 4.34315 10.34315 3 12 3C13.65685 3 15 4.34315 15 6" />
+            <path d="M14 4H20V10M20 4L11 13M10 6H7C5.34315 6 4 7.34315 4 9V17C4 18.65685 5.34315 20 7 20H15C16.65685 20 18 18.65685 18 17V14" />
           </svg>
         </span>
-        Pedidos
-      </button>
+        Vitrine
+      </a>
       <button type="button" class="bottom-nav__item" :class="{ 'bottom-nav__item--active': navTab === 'profile' }" @click="setNav('profile')">
         <span class="bottom-nav__icon-wrap" aria-hidden="true">
           <svg class="icon icon--lg" viewBox="0 0 24 24">

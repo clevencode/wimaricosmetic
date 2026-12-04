@@ -266,9 +266,8 @@
                   <span
                     x-show="!isAvailable(product)"
                     class="badge-unavailable absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide shadow-sm"
-                  >
-                    Indisponível
-                  </span>
+                    x-text="availabilityLabel(product)"
+                  ></span>
                   <span
                     x-show="isAvailable(product) && product.badge"
                     class="badge-pill absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide shadow-sm"
@@ -399,9 +398,8 @@
                 <span
                   x-show="!isAvailable(selectedProduct)"
                   class="badge-unavailable absolute left-2 top-2 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide shadow-sm"
-                >
-                  Indisponível
-                </span>
+                  x-text="availabilityLabel(selectedProduct)"
+                ></span>
                 <span
                   x-show="isAvailable(selectedProduct) && selectedProduct.badge"
                   class="badge-pill absolute left-2 top-2 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide shadow-sm"
@@ -417,10 +415,14 @@
               <p
                 x-show="!isAvailable(selectedProduct)"
                 class="mt-2 text-sm font-medium text-brand-muted"
-              >
-                Momentaneamente indisponível — consulte no WhatsApp.
-              </p>
+                x-text="availabilityNote(selectedProduct)"
+              ></p>
               <p class="mt-3 text-sm leading-relaxed text-brand-muted" x-text="selectedProduct.shortDescription"></p>
+              <ul x-show="(selectedProduct.actives || []).length" class="mt-3 flex flex-wrap gap-1.5" aria-label="Destaques do produto">
+                <template x-for="active in selectedProduct.actives || []" :key="active">
+                  <li class="rounded-full bg-brand-lime/30 px-2.5 py-1 text-[11px] font-semibold text-brand-ink" x-text="active"></li>
+                </template>
+              </ul>
 
               <dl class="mt-5 divide-y divide-black/5 border-t border-black/5">
                 <template x-for="spec in selectedProduct.specs" :key="spec.label">

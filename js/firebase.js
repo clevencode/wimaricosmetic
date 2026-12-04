@@ -6,6 +6,8 @@
  */
 window.WimariFirebase = (() => {
   const CATALOG_DOC_PATH = { collection: 'catalog', id: 'main' };
+  // Dados só da loja (preço de custo): leitura/escrita apenas com login — ver firestore.rules.
+  const PRIVATE_DOC_PATH = { collection: 'catalog_private', id: 'main' };
   const STORAGE_PREFIX = 'product-images';
 
   let app = null;
@@ -81,6 +83,18 @@ window.WimariFirebase = (() => {
     return getDb().collection(CATALOG_DOC_PATH.collection).doc(CATALOG_DOC_PATH.id);
   }
 
+  function privateRef() {
+    return getDb().collection(PRIVATE_DOC_PATH.collection).doc(PRIVATE_DOC_PATH.id);
+  }
+
+  /** Custos por id de produto: { [productId]: number }. */
+  async function loadPrivate() {
+    requireUser();
+    const snap = await privateRef().get();
+    const costs = snap.exists ? snap.data()?.costs : null;
+    return costs && typeof costs === 'object' ? costs : {};
+  }
+
   function onAuth(callback) {
     return getAuth().onAuthStateChanged(callback);
   }
@@ -120,18 +134,39 @@ window.WimariFirebase = (() => {
       categories: data.categories || [],
       products: data.products || [],
       updatedAt: data.updatedAt || null,
+      rev: Number(data.rev) || 0,
     };
   }
 
-  async function saveCatalog(catalog) {
+  /**
+   * Grava o catálogo público e os custos privados na mesma transação,
+   * só se ninguém gravou depois da nossa leitura (rev igual).
+   * Devolve a nova revisão. Conflito → erro com code 'catalog/conflict'.
+   */
+  async function saveCatalog(catalog, costs, expectedRev) {
     requireUser();
-    const payload = {
-      categories: catalog?.categories || [],
-      products: catalog?.products || [],
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-    };
-    await catalogRef().set(payload, { merge: false });
-    return payload;
+    const ref = catalogRef();
+    return getDb().runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const currentRev = snap.exists ? Number(snap.data()?.rev) || 0 : 0;
+      if (currentRev !== (Number(expectedRev) || 0)) {
+        const err = new Error('O catálogo foi alterado em outro aparelho.');
+        err.code = 'catalog/conflict';
+        throw err;
+      }
+      const nextRev = currentRev + 1;
+      tx.set(ref, {
+        categories: catalog?.categories || [],
+        products: catalog?.products || [],
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        rev: nextRev,
+      });
+      tx.set(privateRef(), {
+        costs: costs || {},
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+      return nextRev;
+    });
   }
 
   async function seedCatalogIfEmpty(seedCatalog) {
@@ -142,6 +177,7 @@ window.WimariFirebase = (() => {
       categories: seedCatalog?.categories || [],
       products: seedCatalog?.products || [],
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      rev: 0,
     };
     await catalogRef().set(payload);
     return { seeded: true, catalog: payload };
@@ -179,8 +215,17 @@ window.WimariFirebase = (() => {
     return ref.getDownloadURL();
   }
 
+  /** Apaga uma foto do Storage pela URL de download (só fotos de product-images/). */
+  async function deleteProductImage(url) {
+    requireUser();
+    const ref = getStorage().refFromURL(url);
+    if (!ref.fullPath.startsWith(`${STORAGE_PREFIX}/`)) return;
+    await ref.delete();
+  }
+
   return {
     CATALOG_DOC_PATH,
+    PRIVATE_DOC_PATH,
     isConfigured,
     ensureApp,
     getAuth,
@@ -192,8 +237,10 @@ window.WimariFirebase = (() => {
     currentUser,
     requireUser,
     loadCatalog,
+    loadPrivate,
     saveCatalog,
     seedCatalogIfEmpty,
     uploadProductImage,
+    deleteProductImage,
   };
 })();

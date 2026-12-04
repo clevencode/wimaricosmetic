@@ -21,8 +21,76 @@ window.CatalogStore = (() => {
     'Dermatologicamente Testado',
   ];
 
+  const DEFAULT_STOCK_ALERT = 5;
+
+  const PUBLISH_GAP_LABELS = {
+    name: 'Falta nome',
+    photo: 'Falta foto',
+    description: 'Falta descrição',
+  };
+
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
+  }
+
+  // —— Status do produto (fonte única para admin e vitrine) ——
+  // Publicação: draft === true → Rascunho (fora da vitrine); senão Publicado.
+  // Disponibilidade: estoque 0 → Esgotado (automático); available === false → Indisponível (manual).
+
+  function stockOf(product) {
+    const n = Number(product?.stock);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+
+  function stockAlertOf(product) {
+    const n = Number(product?.stockAlert);
+    return Number.isFinite(n) && n >= 0 ? n : DEFAULT_STOCK_ALERT;
+  }
+
+  function hasPhoto(product) {
+    return (product?.images || []).some((url) => Boolean(String(url || '').trim()));
+  }
+
+  function hasDescription(product) {
+    return Boolean(String(product?.shortDescription || '').trim());
+  }
+
+  function isDraft(product) {
+    return product?.draft === true;
+  }
+
+  function isOutOfStock(product) {
+    return stockOf(product) <= 0;
+  }
+
+  function isLowStock(product) {
+    const stock = stockOf(product);
+    return stock > 0 && stock <= stockAlertOf(product);
+  }
+
+  function isManuallyUnavailable(product) {
+    return product?.available === false;
+  }
+
+  /** Pode ser pedido na vitrine: disponível e com estoque. */
+  function isAvailable(product) {
+    return !isManuallyUnavailable(product) && !isOutOfStock(product);
+  }
+
+  /** 'available' | 'out_of_stock' | 'unavailable' */
+  function availabilityStatus(product) {
+    if (isOutOfStock(product)) return 'out_of_stock';
+    if (isManuallyUnavailable(product)) return 'unavailable';
+    return 'available';
+  }
+
+  /** O que falta para publicar: chaves de PUBLISH_GAP_LABELS. */
+  function publishGaps(product) {
+    const gaps = [];
+    if (!String(product?.name || '').trim()) gaps.push('name');
+    if (!hasPhoto(product)) gaps.push('photo');
+    if (!hasDescription(product)) gaps.push('description');
+    return gaps;
   }
 
   function normalizeProduct(product) {
@@ -33,7 +101,7 @@ window.CatalogStore = (() => {
       p.stock = 0;
     }
     if (typeof p.stockAlert !== 'number' || Number.isNaN(p.stockAlert) || p.stockAlert < 0) {
-      p.stockAlert = 5;
+      p.stockAlert = DEFAULT_STOCK_ALERT;
     }
     if (p.costPrice === undefined) p.costPrice = null;
     else if (p.costPrice !== null) {
@@ -45,8 +113,6 @@ window.CatalogStore = (() => {
     if (!Array.isArray(p.actives)) p.actives = [];
     if (typeof p.usage !== 'string') p.usage = '';
     if (typeof p.composition !== 'string') p.composition = '';
-    if (typeof p.hasVariations !== 'boolean') p.hasVariations = false;
-    if (!Array.isArray(p.variations)) p.variations = [];
     if (p.badge === undefined) p.badge = null;
     if (p.price === undefined) p.price = null;
     if (!p.category || typeof p.category !== 'object') {
@@ -65,6 +131,38 @@ window.CatalogStore = (() => {
     };
   }
 
+  // Revisão do documento no Firestore lida/gravada por este aparelho (controlo de conflito).
+  let revision = 0;
+  let saveChain = Promise.resolve();
+  // Limite do Firestore: 1 MiB por documento; avisa antes de chegar lá.
+  const MAX_CATALOG_BYTES = 900 * 1024;
+
+  /**
+   * Separa o que é público (vai para catalog/main, lido pela vitrine) do que é
+   * só da loja (preço de custo → catalog_private/main).
+   */
+  function splitPrivate(catalog) {
+    const costs = {};
+    const products = (catalog.products || []).map((product) => {
+      const { costPrice, ...rest } = product;
+      const cost = Number(costPrice);
+      if (costPrice !== null && costPrice !== undefined && Number.isFinite(cost) && cost >= 0) {
+        costs[product.id] = cost;
+      }
+      return rest;
+    });
+    return { publicCatalog: { ...catalog, products }, costs };
+  }
+
+  function mergePrivate(catalog, costs) {
+    catalog.products.forEach((product) => {
+      if (Object.prototype.hasOwnProperty.call(costs, product.id)) {
+        product.costPrice = costs[product.id];
+      }
+    });
+    return catalog;
+  }
+
   function firebaseReady() {
     return Boolean(window.WimariFirebase?.isConfigured?.());
   }
@@ -78,6 +176,7 @@ window.CatalogStore = (() => {
   async function loadFromFirebase() {
     const raw = await window.WimariFirebase.loadCatalog();
     if (!raw) return null;
+    revision = raw.rev || 0;
     return normalizeCatalog(raw);
   }
 
@@ -86,7 +185,17 @@ window.CatalogStore = (() => {
       throw new Error('Firebase não configurado — não é possível salvar.');
     }
     const normalized = normalizeCatalog(catalog);
-    await window.WimariFirebase.saveCatalog(normalized);
+    const { publicCatalog, costs } = splitPrivate(normalized);
+    const bytes = new Blob([JSON.stringify(publicCatalog)]).size;
+    if (bytes > MAX_CATALOG_BYTES) {
+      throw new Error('Catálogo grande demais para salvar (limite do Firebase). Remova produtos ou textos longos.');
+    }
+    // Uma gravação de cada vez: a seguinte usa a revisão que a anterior deixou.
+    const run = saveChain.then(async () => {
+      revision = await window.WimariFirebase.saveCatalog(publicCatalog, costs, revision);
+    });
+    saveChain = run.catch(() => {});
+    await run;
     return normalized;
   }
 
@@ -113,7 +222,8 @@ window.CatalogStore = (() => {
     try {
       let cloud = await loadFromFirebase();
       if (!cloud) {
-        const result = await window.WimariFirebase.seedCatalogIfEmpty(seed);
+        const result = await window.WimariFirebase.seedCatalogIfEmpty(splitPrivate(seed).publicCatalog);
+        revision = Number(result.catalog?.rev) || 0;
         cloud = normalizeCatalog(result.catalog);
         return {
           catalog: cloud,
@@ -122,6 +232,24 @@ window.CatalogStore = (() => {
           firebase: true,
           seeded: result.seeded,
         };
+      }
+      // O documento privado prevalece; custos antigos que só existem no público ficam até a migração.
+      const legacyCosts = cloud.products.some((p) => p.costPrice !== null);
+      let costs;
+      try {
+        costs = await window.WimariFirebase.loadPrivate();
+      } catch (err) {
+        if (err?.code === 'permission-denied') {
+          throw new Error(
+            'Sem acesso aos dados privados da loja: publique as regras do Firestore (firebase deploy --only firestore:rules).'
+          );
+        }
+        throw err;
+      }
+      mergePrivate(cloud, costs);
+      if (legacyCosts) {
+        // Migração única: tira o preço de custo do documento público (catalog/main).
+        await saveCatalog(cloud);
       }
       return { catalog: cloud, source: 'firebase', seed, firebase: true, seeded: false };
     } catch (err) {
@@ -181,13 +309,11 @@ window.CatalogStore = (() => {
       available: true,
       draft: true,
       stock: 0,
-      stockAlert: 5,
+      stockAlert: DEFAULT_STOCK_ALERT,
       shortDescription: '',
       usage: '',
       composition: '',
       actives: [],
-      hasVariations: false,
-      variations: [],
       specs: [{ label: 'Volume', value: '' }],
       images: [],
     });
@@ -198,10 +324,41 @@ window.CatalogStore = (() => {
     return window.WimariFirebase.uploadProductImage(blobOrDataUrl, meta);
   }
 
+  /**
+   * Apaga do Storage as fotos que nenhum produto do catálogo usa mais.
+   * Melhor esforço: falhas ficam só no console (a foto órfã não quebra nada).
+   */
+  async function deleteUnusedImages(urls, products) {
+    if (!firebaseReady()) return;
+    const inUse = new Set();
+    (products || []).forEach((p) => (p.images || []).forEach((u) => inUse.add(u)));
+    const targets = [...new Set(urls || [])].filter((u) => u && !inUse.has(u));
+    await Promise.all(
+      targets.map((url) =>
+        window.WimariFirebase.deleteProductImage(url).catch((err) => {
+          console.warn('[CatalogStore] Não foi possível apagar a foto', url, err);
+        })
+      )
+    );
+  }
+
   return {
     ACTIVE_OPTIONS,
     CATEGORY_SKU_PREFIX,
+    DEFAULT_STOCK_ALERT,
+    PUBLISH_GAP_LABELS,
     clone,
+    stockOf,
+    stockAlertOf,
+    hasPhoto,
+    hasDescription,
+    isDraft,
+    isOutOfStock,
+    isLowStock,
+    isManuallyUnavailable,
+    isAvailable,
+    availabilityStatus,
+    publishGaps,
     normalizeProduct,
     normalizeCatalog,
     firebaseReady,
@@ -210,6 +367,7 @@ window.CatalogStore = (() => {
     loadForAdmin,
     saveCatalog,
     uploadImage,
+    deleteUnusedImages,
     slugify,
     uniqueId,
     categorySkuPrefix,

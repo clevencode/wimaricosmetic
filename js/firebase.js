@@ -1,7 +1,6 @@
 /**
  * Init Firebase Wimari (Auth + Firestore + Storage).
- * Config canónica: js/firebase-config.js
- * Override local: js/firebase-config.local.js
+ * Config: js/firebase-config.js (gerado por scripts/setup-firebase.mjs)
  * Setup: firebase/SETUP.md
  */
 window.WimariFirebase = (() => {
@@ -22,10 +21,7 @@ window.WimariFirebase = (() => {
   }
 
   function readOptions() {
-    const fromFile = window.WIMARI_FIREBASE_CONFIG || {};
-    const fromConfig = window.VITRINE_CONFIG?.firebase || {};
-    // local (último script) / ficheiro canónico prevalece sobre VITRINE_CONFIG vazio
-    const merged = { ...fromConfig, ...fromFile };
+    const merged = window.WIMARI_FIREBASE_CONFIG || {};
     const apiKey = cleanEnv(merged.apiKey);
     const authDomain = cleanEnv(merged.authDomain);
     const projectId = cleanEnv(merged.projectId);
@@ -124,6 +120,13 @@ window.WimariFirebase = (() => {
       throw err;
     }
     return user;
+  }
+
+  /** A conta logada é admin da loja? (documento admins/{uid}, ver firestore.rules) */
+  async function isStoreAdmin() {
+    const user = requireUser();
+    const snap = await getDb().collection('admins').doc(user.uid).get();
+    return snap.exists;
   }
 
   async function loadCatalog() {
@@ -236,6 +239,7 @@ window.WimariFirebase = (() => {
     signOut,
     currentUser,
     requireUser,
+    isStoreAdmin,
     loadCatalog,
     loadPrivate,
     saveCatalog,

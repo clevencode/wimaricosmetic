@@ -1,15 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /catalog/{docId} {
-      // Vitrine pública lê o catálogo
-      allow read: if true;
-      // Só utilizadora autenticada grava (admin Wimari)
-      allow write: if request.auth != null;
+    // Admin da loja = conta com documento admins/{uid}, criado à mão no Console
+    // (ver firebase/SETUP.md). Só "estar logada" não basta: com Email/Password
+    // ativo, qualquer pessoa consegue criar uma conta pela API pública.
+    function isStoreAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+
+    // Vitrine pública lê o catálogo; só a loja grava
+    match /catalog/{docId} {
+      allow read: if true;
+      allow write: if isStoreAdmin();
+    }
+
+    // Dados só da loja (preço de custo): nunca públicos
     match /catalog_private/{docId} {
-      // Dados só da loja (preço de custo): nunca públicos
-      allow read, write: if request.auth != null;
+      allow read, write: if isStoreAdmin();
+    }
+
+    // Cada conta só confirma o próprio acesso; ninguém grava pelo app
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
     }
   }
 }

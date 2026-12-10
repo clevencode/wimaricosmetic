@@ -1,14 +1,15 @@
 /**
- * Automatiza o que a CLI Firebase permite para a Web app Wimari:
+ * Liga o site ao projeto Firebase próprio da Wimari (ver firebase/SETUP.md):
  * 1) lista/cria app Web "wimari"
- * 2) escreve js/firebase-config.local.js
+ * 2) escreve js/firebase-config.js (commit) e .firebaserc
  * 3) faz deploy das rules (Firestore + Storage)
  *
- * Pré-requisito: `npx firebase login` (já autenticado).
+ * Pré-requisito: `npx firebase-tools login` e o projeto já criado no Console
+ * (com Firestore e Storage ativados).
  *
  * Uso:
- *   node scripts/setup-firebase.mjs
- *   node scripts/setup-firebase.mjs --project=SEU_PROJECT_ID
+ *   node scripts/setup-firebase.mjs --project=ID_DO_PROJETO_WIMARI
+ *   node scripts/setup-firebase.mjs            (usa .firebaserc → projects.default)
  *   node scripts/setup-firebase.mjs --skip-deploy
  */
 import { execFileSync } from 'node:child_process';
@@ -33,9 +34,19 @@ function readDefaultProject() {
 
 const projectId = (projectArg?.split('=')[1] || process.env.FIREBASE_PROJECT_ID || readDefaultProject()).trim();
 if (!projectId) {
-  console.error('Defina o projeto: --project=ID ou .firebaserc → projects.default');
+  console.error('Defina o projeto da Wimari: node scripts/setup-firebase.mjs --project=ID');
   process.exit(1);
 }
+// O projeto do app Biblos (audiobible-*) tem regras próprias: deploy aqui apagaria as dele.
+if (/^audiobible/i.test(projectId)) {
+  console.error(`"${projectId}" é o projeto do Biblos. Use um projeto Firebase só da Wimari.`);
+  process.exit(1);
+}
+writeFileSync(
+  path.join(root, '.firebaserc'),
+  `${JSON.stringify({ projects: { default: projectId } }, null, 2)}\n`,
+  'utf8',
+);
 
 function runFirebase(firebaseArgs, { json = false } = {}) {
   const bin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
@@ -91,13 +102,14 @@ if (!appId) {
 }
 console.log(`App: ${webApp.displayName || displayName} (${appId})`);
 
-console.log('2/3 — SDK config → js/firebase-config.local.js');
+console.log('2/3 — SDK config → js/firebase-config.js');
 const sdk = parseJsonOutput(runFirebase(['apps:sdkconfig', 'WEB', appId], { json: true }));
 const cfg = sdk.result?.sdkConfig || sdk.result || sdk.sdkConfig || sdk;
-const localPath = path.join(root, 'js', 'firebase-config.local.js');
+const configPath = path.join(root, 'js', 'firebase-config.js');
 const file = `/**
- * Gerado por scripts/setup-firebase.mjs — NÃO commit (gitignored).
- * Projeto: ${projectId} · App: ${displayName}
+ * Config Firebase da Web app Wimari (projeto próprio da loja).
+ * Gerado por scripts/setup-firebase.mjs — projeto: ${projectId}.
+ * Valores públicos por natureza (a segurança está nas regras do Firestore/Storage).
  */
 window.WIMARI_FIREBASE_CONFIG = {
   apiKey: ${JSON.stringify(cfg.apiKey || '')},
@@ -108,8 +120,8 @@ window.WIMARI_FIREBASE_CONFIG = {
   appId: ${JSON.stringify(cfg.appId || appId)},
 };
 `;
-writeFileSync(localPath, file, 'utf8');
-console.log(`Escrito: ${localPath}`);
+writeFileSync(configPath, file, 'utf8');
+console.log(`Escrito: ${configPath} e .firebaserc — faça commit dos dois.`);
 
 if (!skipDeploy) {
   console.log('3/3 — Deploy rules (Firestore + Storage)…');
@@ -129,12 +141,13 @@ if (!skipDeploy) {
 }
 
 console.log(`
-Automatizado: Web app + config local + rules (se deploy ok).
+Automatizado: Web app + js/firebase-config.js + .firebaserc + rules (se deploy ok).
 
-Ainda manual no Console (API limitada):
+Ainda manual no Console (ver firebase/SETUP.md):
   • Authentication → Email/Password (ativar)
-  • Users → criar e-mail/senha da cliente
+  • Users → criar e-mail/senha da cliente e copiar o "User UID"
+  • Firestore → coleção "admins" → documento com ID = esse UID (campo email)
   • Authorized domains → localhost + wimaricosmetic.vercel.app
 
-Depois: abrir /admin/ e entrar.
+Depois: commit + push, abrir /admin/ e entrar.
 `);

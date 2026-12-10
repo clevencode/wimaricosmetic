@@ -1,32 +1,41 @@
-# Firebase Wimari — setup da Web app
+# Firebase Wimari — setup
 
-## Automático (recomendado)
+A Wimari usa um **projeto Firebase só dela**. Não reutilize o projeto de outro app:
+um projeto tem um único conjunto de regras, e cada deploy substitui todas.
 
-Com Firebase CLI já ligada à conta:
+## 1. Criar o projeto (Console, uma vez)
+
+1. [console.firebase.google.com](https://console.firebase.google.com) → **Adicionar projeto** → nome `Wimari` (anote o ID, ex.: `wimari-cosmeticos`).
+2. **Firestore Database** → Criar banco de dados → modo produção → região `southamerica-east1` (São Paulo).
+3. **Storage** → Começar. Projetos novos exigem o plano **Blaze** para o Storage
+   (tem cota gratuita; um catálogo pequeno costuma ficar em R$ 0, mas exige cartão).
+4. **Authentication** → Começar → **E-mail/senha** → ativar.
+5. **Authentication → Configurações → Domínios autorizados** → `localhost` e `wimaricosmetic.vercel.app`.
+
+## 2. Ligar o site ao projeto
 
 ```bash
-# projeto default em .firebaserc (ou passe --project=ID)
-node scripts/setup-firebase.mjs
+npx --yes firebase-tools login
+node scripts/setup-firebase.mjs --project=ID_DO_PROJETO
 ```
 
-Isto:
+O script cria a Web app `wimari`, escreve `js/firebase-config.js` e `.firebaserc`
+e publica [`firestore.rules`](firestore.rules) + [`storage.rules`](storage.rules).
+No primeiro deploy das regras do Storage, a CLI pode pedir para autorizar o acesso
+do Storage ao Firestore (as regras consultam `admins/{uid}`): responda **sim**.
 
-1. Cria a Web app `wimari` se não existir  
-2. Escreve `js/firebase-config.local.js`  
-3. Faz deploy de [`firestore.rules`](firestore.rules) + [`storage.rules`](storage.rules)  
+Faça commit de `js/firebase-config.js` e `.firebaserc` (são valores públicos; a
+segurança está nas regras).
 
-```bash
-node scripts/setup-firebase.mjs --project=outro-id
-node scripts/setup-firebase.mjs --skip-deploy
-```
+## 3. Conta da loja
 
-## Ainda manual no Console
+1. **Authentication → Usuários → Adicionar usuário** → e-mail e senha da cliente.
+2. Copie o **UID do usuário** dessa linha.
+3. **Firestore → Iniciar coleção** `admins` → **ID do documento = o UID** → campo `email` (texto) com o e-mail.
 
-A CLI **não** ativa Auth nem cria users de forma fiável sem Admin SDK:
-
-1. **Authentication → Sign-in method** → Email/Password  
-2. **Users** → e-mail/senha da cliente  
-3. **Authorized domains** → `localhost`, `wimaricosmetic.vercel.app`
+Só contas com documento em `admins/` entram no admin e gravam o catálogo. Estar
+logado não basta: com E-mail/senha ativo, qualquer pessoa consegue criar uma conta
+pela API pública. Para tirar o acesso de alguém, apague o documento dela em `admins/`.
 
 ## Primeiro uso
 
@@ -35,9 +44,11 @@ A CLI **não** ativa Auth nem cria users de forma fiável sem Admin SDK:
 ## Onde ficam os dados
 
 - `catalog/main` — catálogo **público** (a vitrine lê sem login). Nunca guardar aqui dados internos.
-- `catalog_private/main` — dados **só da loja** (`costs`: preço de custo por id de produto); leitura e escrita só com login.
-  O admin grava os dois na mesma transação. Custos antigos que estavam em `catalog/main` são movidos no primeiro login.
+- `catalog_private/main` — dados **só da loja** (`costs`: preço de custo por id de produto).
+  O admin grava os dois na mesma transação.
+- `admins/{uid}` — contas com acesso ao admin (só pelo Console).
+- Storage `product-images/` — fotos dos produtos (leitura pública, escrita só admin).
 
 ## Ordem dos scripts na página
 
-`config.js` → `firebase-config.js` → `firebase-config.local.js` → `firebase.js`
+`config.js` → `firebase-config.js` → `firebase.js`

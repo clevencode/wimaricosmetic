@@ -34,6 +34,10 @@ window.AdminAuth = (() => {
     await fb().signOut();
   }
 
+  async function isStoreAdmin() {
+    return fb().isStoreAdmin();
+  }
+
   function currentUser() {
     try {
       return fb()?.currentUser?.() ?? null;
@@ -42,5 +46,5 @@ window.AdminAuth = (() => {
     }
   }
 
-  return { isReady, onAuth, signIn, signOut, currentUser };
+  return { isReady, onAuth, signIn, signOut, isStoreAdmin, currentUser };
 })();

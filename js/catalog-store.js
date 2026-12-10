@@ -241,7 +241,7 @@ window.CatalogStore = (() => {
       } catch (err) {
         if (err?.code === 'permission-denied') {
           throw new Error(
-            'Sem acesso aos dados privados da loja: publique as regras do Firestore (firebase deploy --only firestore:rules).'
+            'Sem acesso aos dados privados da loja: confira as regras do Firestore e o documento admins/{uid} (firebase/SETUP.md).'
           );
         }
         throw err;

@@ -73,13 +73,14 @@ document.addEventListener('alpine:init', () => {
 
       if (!window.AdminAuth?.isReady?.()) {
         this.error =
-          'Firebase não configurado. Crie a Web app Wimari e preencha js/firebase-config.local.js — ver firebase/SETUP.md';
+          'Firebase não configurado. Rode scripts/setup-firebase.mjs com o projeto da Wimari — ver firebase/SETUP.md';
         this.authReady = true;
         this.loading = false;
         return;
       }
 
       window.AdminAuth.onAuth(async (user) => {
+        if (user && !(await this.confirmStoreAdmin())) return;
         this.authUser = user;
         this.authReady = true;
         if (!user) {
@@ -91,6 +92,24 @@ document.addEventListener('alpine:init', () => {
         }
         await this.loadCatalog();
       });
+    },
+
+    /** Só contas listadas em admins/{uid} entram; as outras saem na hora. */
+    async confirmStoreAdmin() {
+      let allowed = false;
+      let message = 'Esta conta não tem acesso ao admin da loja.';
+      try {
+        allowed = await window.AdminAuth.isStoreAdmin();
+      } catch (err) {
+        console.warn('[admin] Falha ao verificar acesso', err);
+        if (err?.code !== 'permission-denied') {
+          message = 'Não foi possível verificar o acesso. Confira a internet e tente de novo.';
+        }
+      }
+      if (allowed) return true;
+      this.authError = message;
+      await window.AdminAuth.signOut();
+      return false;
     },
 
     get isLoggedIn() {

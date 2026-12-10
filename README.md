@@ -26,16 +26,17 @@ Depois abra o endereço indicado no terminal (geralmente `http://localhost:3000`
 
 ## Admin + Firebase (Web app Wimari)
 
-Auth e-mail/senha, catálogo em Firestore `catalog/main`, fotos em Storage `product-images/`.
+Projeto Firebase próprio da loja. Auth e-mail/senha (só contas em `admins/{uid}`),
+catálogo público em `catalog/main`, custos em `catalog_private/main`, fotos em Storage `product-images/`.
 
 **Setup:** [`firebase/SETUP.md`](firebase/SETUP.md)
 
 ```bash
-# Automatiza Web app + config.local + deploy das rules
-node scripts/setup-firebase.mjs
+# Web app + js/firebase-config.js + .firebaserc + deploy das rules
+node scripts/setup-firebase.mjs --project=ID_DO_PROJETO_WIMARI
 ```
 
-Ainda no Console: ativar Email/Password, criar user da cliente, authorized domains.
+Ainda no Console: criar projeto/Firestore/Storage, ativar E-mail/senha, criar a conta da cliente e o documento `admins/{uid}`.
 
 Persistência só no Firebase. Vitrine lê Firestore (fallback de leitura: seed JSON).
 
@@ -45,7 +46,7 @@ Persistência só no Firebase. Vitrine lê Firestore (fallback de leitura: seed 
 | --- | --- |
 | Número do WhatsApp | `js/config.js` → `whatsappNumber` (somente dígitos, com DDI) |
 | Nome da marca | `js/config.js` → `brandName` / `brandTagline` |
-| Firebase | `js/firebase-config.js` + `.local.js` — ver [`firebase/SETUP.md`](firebase/SETUP.md) |
+| Firebase | `js/firebase-config.js` (gerado pelo setup) — ver [`firebase/SETUP.md`](firebase/SETUP.md) |
 | Seed inicial | `data/products.json` (só bootstrap) |
 
 ## Funcionalidades

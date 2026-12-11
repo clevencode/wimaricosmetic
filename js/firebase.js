@@ -84,8 +84,14 @@ window.WimariFirebase = (() => {
     return getAuth().onAuthStateChanged(callback);
   }
 
-  async function signIn(email, password) {
-    const cred = await getAuth().signInWithEmailAndPassword(String(email || '').trim(), password);
+  /**
+   * Login Google (fluxo web do BiblosApp — consumerFirebaseAuth.ts):
+   * popup com escolha de conta. Quem é admin decide-o `admins/{e-mail}`.
+   */
+  async function signInWithGoogle() {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await getAuth().signInWithPopup(provider);
     return cred.user;
   }
 
@@ -111,15 +117,16 @@ window.WimariFirebase = (() => {
     return user;
   }
 
-  /** A conta logada é admin da loja? (documento admins/{uid}, ver firestore.rules) */
   /** ID token da sessão (o Worker das fotos usa-o para confirmar o admin). */
   async function idToken() {
     return requireUser().getIdToken();
   }
 
+  /** Admin = documento admins/{e-mail da conta Google} (regras: firebase/firestore.rules). */
   async function isStoreAdmin() {
-    const user = requireUser();
-    const snap = await getDb().collection('admins').doc(user.uid).get();
+    const email = String(requireUser().email || '').toLowerCase();
+    if (!email) return false;
+    const snap = await getDb().collection('admins').doc(email).get();
     return snap.exists;
   }
 
@@ -188,7 +195,7 @@ window.WimariFirebase = (() => {
     getAuth,
     getDb,
     onAuth,
-    signIn,
+    signInWithGoogle,
     signOut,
     currentUser,
     requireUser,

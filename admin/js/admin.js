@@ -2,6 +2,26 @@ const MAX_PHOTOS = 5;
 // Ordem visual dos campos com erro (para rolar até o primeiro).
 const FORM_FIELD_ORDER = ['photos', 'name', 'ref', 'description', 'price', 'cost'];
 
+/** Códigos Firebase Auth → mensagem (mapa do BiblosApp — mapAuthErrorToMessage.ts). */
+const AUTH_ERROR_MESSAGES = {
+  'auth/popup-closed-by-user': 'Login cancelado.',
+  'auth/cancelled-popup-request': 'Login cancelado.',
+  'auth/popup-blocked': 'O navegador bloqueou a janela do Google. Permita popups para este site.',
+  'auth/operation-not-allowed': 'Login com Google não está ativado no Firebase.',
+  'auth/too-many-requests': 'Muitas tentativas. Aguarde e tente de novo.',
+  'auth/network-request-failed': 'Sem conexão. Confira a internet e tente de novo.',
+  'auth/unauthorized-domain': 'Domínio não autorizado no Firebase Auth.',
+};
+
+/** Código auth/* do erro (do campo `code` ou do texto da mensagem). */
+function extractAuthCode(err) {
+  if (!err || typeof err !== 'object') return null;
+  const code = typeof err.code === 'string' ? err.code.trim().toLowerCase() : '';
+  if (code) return code;
+  const match = /auth\/[a-z0-9-]+/i.exec(String(err.message || ''));
+  return match ? match[0].toLowerCase() : null;
+}
+
 document.addEventListener('alpine:init', () => {
   Alpine.data('adminApp', () => ({
     loading: true,
@@ -12,10 +32,6 @@ document.addEventListener('alpine:init', () => {
 
     authReady: false,
     authUser: null,
-    authEmail: '',
-    authPassword: '',
-    authShowPassword: false,
-    authRememberEmail: true,
     authError: '',
     authBusy: false,
 
@@ -69,7 +85,6 @@ document.addEventListener('alpine:init', () => {
         }
       });
       this.activeOptions = window.CatalogStore?.ACTIVE_OPTIONS || [];
-      this.hydrateRememberedEmail();
 
       if (!window.AdminAuth?.isReady?.()) {
         this.error =
@@ -94,7 +109,7 @@ document.addEventListener('alpine:init', () => {
       });
     },
 
-    /** Só contas listadas em admins/{uid} entram; as outras saem na hora. */
+    /** Só contas Google listadas em admins/{e-mail} entram; as outras saem na hora. */
     async confirmStoreAdmin() {
       let allowed = false;
       let message = 'Esta conta não tem acesso ao admin da loja.';
@@ -116,53 +131,24 @@ document.addEventListener('alpine:init', () => {
       return Boolean(this.authUser);
     },
 
-    hydrateRememberedEmail() {
-      try {
-        const raw = localStorage.getItem('wimari_admin_email');
-        if (raw) {
-          this.authEmail = raw;
-          this.authRememberEmail = true;
-        }
-      } catch {
-        /* ignore */
-      }
-    },
-
-    persistRememberedEmail() {
-      try {
-        if (this.authRememberEmail && this.authEmail.trim()) {
-          localStorage.setItem('wimari_admin_email', this.authEmail.trim());
-        } else {
-          localStorage.removeItem('wimari_admin_email');
-        }
-      } catch {
-        /* ignore */
-      }
-    },
-
     async login() {
       this.authError = '';
       this.authBusy = true;
       try {
-        await window.AdminAuth.signIn(this.authEmail, this.authPassword);
-        this.persistRememberedEmail();
-        this.authPassword = '';
+        await window.AdminAuth.signInWithGoogle();
       } catch (err) {
-        const code = err?.code || '';
-        if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-          this.authError = 'E-mail ou senha incorretos.';
-        } else if (code === 'auth/invalid-email') {
-          this.authError = 'E-mail inválido.';
-        } else if (code === 'auth/too-many-requests') {
-          this.authError = 'Muitas tentativas. Aguarde e tente de novo.';
-        } else if (code === 'auth/unauthorized-domain') {
-          this.authError = 'Domínio não autorizado no Firebase Auth.';
-        } else {
-          this.authError = err?.message || 'Falha no login.';
-        }
+        this.authError = this.authErrorMessage(err);
       } finally {
         this.authBusy = false;
       }
+    },
+
+    /** Mensagem em português para erros do Firebase Auth (tabela no topo do arquivo). */
+    authErrorMessage(err) {
+      const code = extractAuthCode(err);
+      if (code) return AUTH_ERROR_MESSAGES[code] || 'Não foi possível entrar. Tente de novo em instantes.';
+      // Erros nossos (ex.: Firebase não configurado) já vêm em português.
+      return err?.message || 'Não foi possível entrar. Tente de novo em instantes.';
     },
 
     async logout() {

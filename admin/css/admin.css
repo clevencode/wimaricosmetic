@@ -1078,52 +1078,36 @@ body.admin-shell {
   gap: 0.35rem;
 }
 
-.login-card__password {
-  position: relative;
-}
-
-.login-card__password .admin-field {
-  padding-right: 2.75rem;
-}
-
-.login-card__eye {
-  position: absolute;
-  top: 50%;
-  right: 0.35rem;
-  transform: translateY(-50%);
+/* Botão Google — mesmo desenho do BiblosApp (.auth-google-btn). */
+.auth-google-btn {
+  min-height: 48px;
+  width: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 0;
-  border-radius: 0.55rem;
-  background: transparent;
-  color: var(--muted);
-}
-
-.login-card__eye:hover,
-.login-card__eye:focus-visible {
+  gap: 10px;
+  border: 1px solid rgba(26, 26, 26, 0.16);
+  border-radius: 999px;
+  background: #fff;
   color: var(--ink);
-  background: var(--sand);
-  outline: none;
-}
-
-.login-card__remember {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin-top: 0.55rem;
-  font-size: 0.8rem;
+  font: inherit;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: var(--muted);
-  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.login-card__remember input {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--accent);
+.auth-google-btn:hover:not(:disabled) {
+  background: #faf8f5;
+}
+
+.auth-google-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.auth-google-icon {
+  display: inline-flex;
+  flex: none;
 }
 
 .login-card__error {

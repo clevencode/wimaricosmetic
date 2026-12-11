@@ -26,7 +26,7 @@ Depois abra o endereço indicado no terminal (geralmente `http://localhost:3000`
 
 ## Admin + Firebase (Web app Wimari)
 
-Projeto Firebase próprio da loja. Auth e-mail/senha (só contas em `admins/{uid}`),
+Projeto Firebase próprio da loja. Login só com Google (só e-mails em `admins/{e-mail}`),
 catálogo público em `catalog/main`, custos em `catalog_private/main`. Fotos no Cloudflare R2
 via Worker ([`cloudflare/README.md`](cloudflare/README.md)).
 
@@ -37,7 +37,7 @@ via Worker ([`cloudflare/README.md`](cloudflare/README.md)).
 node scripts/setup-firebase.mjs --project=ID_DO_PROJETO_WIMARI
 ```
 
-Ainda no Console: criar projeto/Firestore, ativar E-mail/senha, criar a conta da cliente e o documento `admins/{uid}`.
+Ainda no Console: criar projeto/Firestore, ativar o login Google, criar o documento `admins/<e-mail Google da loja>`.
 
 Persistência só no Firebase. Vitrine lê Firestore (fallback de leitura: seed JSON).
 

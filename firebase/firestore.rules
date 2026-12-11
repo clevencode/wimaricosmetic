@@ -1,12 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Admin da loja = conta com documento admins/{uid}, criado à mão no Console
-    // (ver firebase/SETUP.md). Só "estar logada" não basta: com Email/Password
-    // ativo, qualquer pessoa consegue criar uma conta pela API pública.
+    // Admin da loja = conta Google com documento admins/{e-mail}, criado à mão
+    // no Console (ver firebase/SETUP.md). Só "estar logada" não basta: qualquer
+    // pessoa com conta Google consegue entrar no Firebase Auth.
+    function adminEmail() {
+      return request.auth.token.email.lower();
+    }
+
     function isStoreAdmin() {
       return request.auth != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(adminEmail()));
     }
 
     // Vitrine pública lê o catálogo; só a loja grava
@@ -21,8 +26,10 @@ service cloud.firestore {
     }
 
     // Cada conta só confirma o próprio acesso; ninguém grava pelo app
-    match /admins/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+    match /admins/{email} {
+      allow read: if request.auth != null
+        && request.auth.token.email_verified == true
+        && adminEmail() == email;
       allow write: if false;
     }
   }

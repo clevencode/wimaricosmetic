@@ -9,7 +9,7 @@ As fotos ficam num bucket **R2** e passam por um **Worker** ([`worker.js`](worke
 | `DELETE /images/<produto>/<arquivo>` | admin da loja | apaga a foto |
 
 "Admin da loja" = pedido com o token de login do Firebase de uma conta com
-documento `admins/{uid}` no Firestore (o mesmo critério das regras — ver
+documento `admins/{e-mail}` no Firestore (o mesmo critério das regras — ver
 [`firebase/SETUP.md`](../firebase/SETUP.md)).
 
 Plano gratuito: R2 tem 10 GB grátis e sem custo de download; Workers grátis

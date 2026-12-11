@@ -10,7 +10,8 @@ ficam no Cloudflare R2, não no Firebase Storage — ver [`cloudflare/README.md`
 
 1. [console.firebase.google.com](https://console.firebase.google.com) → **Adicionar projeto** → nome `Wimari`.
 2. **Firestore Database** → Criar banco de dados → modo produção → região `southamerica-east1` (São Paulo).
-3. **Authentication** → Começar → **E-mail/senha** → ativar.
+3. **Authentication** → Começar → **Google** → ativar (e-mail de suporte = o seu).
+   **E-mail/senha** fica desligado: o admin entra só com Google, sem senha.
 4. **Authentication → Configurações → Domínios autorizados** → `localhost` e `wimaricosmetic.vercel.app`.
 
 ## 2. Ligar o site ao projeto
@@ -28,13 +29,16 @@ segurança está nas regras).
 
 ## 3. Conta da loja
 
-1. **Authentication → Usuários → Adicionar usuário** → e-mail e senha da cliente.
-2. Copie o **UID do usuário** dessa linha.
-3. **Firestore → Iniciar coleção** `admins` → **ID do documento = o UID** → campo `email` (texto) com o e-mail.
+Liberar uma conta Google = **um documento com o e-mail dela**:
+
+1. **Firestore → Iniciar coleção** `admins` (nas próximas: **Adicionar documento**).
+2. **ID do documento** = o e-mail Google em minúsculas, ex.: `loja.wimari@gmail.com`.
+   Pode deixar sem campos (ou um campo `nome`).
+3. Abra `/admin/` → **Entrar com Google** com essa conta.
 
 Só contas com documento em `admins/` entram no admin, gravam o catálogo e enviam fotos. Estar
-logado não basta: com E-mail/senha ativo, qualquer pessoa consegue criar uma conta
-pela API pública. Para tirar o acesso de alguém, apague o documento dela em `admins/`.
+logado não basta: qualquer pessoa com conta Google consegue entrar no Firebase Auth. Para tirar
+o acesso de alguém, apague o documento com o e-mail dela.
 
 ## Primeiro uso
 
@@ -45,7 +49,7 @@ pela API pública. Para tirar o acesso de alguém, apague o documento dela em `a
 - `catalog/main` — catálogo **público** (a vitrine lê sem login). Nunca guardar aqui dados internos.
 - `catalog_private/main` — dados **só da loja** (`costs`: preço de custo por id de produto).
   O admin grava os dois na mesma transação.
-- `admins/{uid}` — contas com acesso ao admin (só pelo Console).
+- `admins/{e-mail}` — contas Google com acesso ao admin (só pelo Console).
 - Fotos: Cloudflare R2 via Worker (leitura pública, envio só admin) — [`cloudflare/README.md`](../cloudflare/README.md).
 
 ## Ordem dos scripts na página

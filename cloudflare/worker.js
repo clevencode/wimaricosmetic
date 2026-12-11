@@ -6,8 +6,8 @@
  *   DELETE /images/<chave>   admin   — apaga a foto
  *
  * "Admin" = pedido com `Authorization: Bearer <ID token do Firebase>` de uma conta
- * com documento admins/{uid} no Firestore. Quem valida o token é o próprio Firestore:
- * o Worker lê admins/{uid} com o token da utilizadora e só aceita resposta 200
+ * com documento admins/{e-mail} no Firestore. Quem valida o token é o próprio Firestore:
+ * o Worker lê admins/{e-mail} com o token da utilizadora e só aceita resposta 200
  * (as regras só deixam cada conta ler o próprio documento).
  *
  * Bindings (wrangler.toml): IMAGES (bucket R2), FIREBASE_PROJECT_ID, ALLOWED_ORIGINS.
@@ -76,11 +76,15 @@ async function requireStoreAdmin(request, env) {
   const auth = request.headers.get('Authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   const claims = decodeJwtPayload(token);
-  const uid = claims?.user_id || claims?.sub;
-  if (!uid || claims.aud !== env.FIREBASE_PROJECT_ID || claims.exp * 1000 < Date.now()) {
+  if (!claims || claims.aud !== env.FIREBASE_PROJECT_ID || claims.exp * 1000 < Date.now()) {
     return { status: 401, message: 'Faça login de novo' };
   }
-  const doc = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/admins/${encodeURIComponent(uid)}`;
+  const email = String(claims.email || '').toLowerCase();
+  if (!email || claims.email_verified !== true) {
+    return { status: 403, message: 'Esta conta não tem acesso ao admin da loja' };
+  }
+  // Mesmo critério das regras do Firestore: documento admins/{e-mail}.
+  const doc = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/admins/${encodeURIComponent(email)}`;
   const res = await fetch(doc, { headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 200) return null;
   if (res.status === 401) return { status: 401, message: 'Faça login de novo' };

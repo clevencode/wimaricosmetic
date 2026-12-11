@@ -1,5 +1,5 @@
 /**
- * Auth admin Wimari — Firebase email/senha (Web app dedicada).
+ * Auth admin Wimari — login Google no Firebase (Web app dedicada).
  */
 window.AdminAuth = (() => {
   function fb() {
@@ -24,9 +24,9 @@ window.AdminAuth = (() => {
     }
   }
 
-  async function signIn(email, password) {
+  async function signInWithGoogle() {
     if (!isReady()) throw new Error('Firebase não configurado.');
-    return fb().signIn(email, password);
+    return fb().signInWithGoogle();
   }
 
   async function signOut() {
@@ -46,5 +46,5 @@ window.AdminAuth = (() => {
     }
   }
 
-  return { isReady, onAuth, signIn, signOut, isStoreAdmin, currentUser };
+  return { isReady, onAuth, signInWithGoogle, signOut, isStoreAdmin, currentUser };
 })();

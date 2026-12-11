@@ -143,9 +143,8 @@ console.log(`
 Automatizado: Web app + js/firebase-config.js + .firebaserc + rules (se deploy ok).
 
 Ainda manual no Console (ver firebase/SETUP.md):
-  • Authentication → Email/Password (ativar)
-  • Users → criar e-mail/senha da cliente e copiar o "User UID"
-  • Firestore → coleção "admins" → documento com ID = esse UID (campo email)
+  • Authentication → Google (ativar); E-mail/senha desligado
+  • Firestore → coleção "admins" → documento com ID = e-mail Google da loja (minúsculas)
   • Authorized domains → localhost + wimaricosmetic.vercel.app
 
 Depois: commit + push, abrir /admin/ e entrar.

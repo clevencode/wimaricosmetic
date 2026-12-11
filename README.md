@@ -27,7 +27,8 @@ Depois abra o endereço indicado no terminal (geralmente `http://localhost:3000`
 ## Admin + Firebase (Web app Wimari)
 
 Projeto Firebase próprio da loja. Auth e-mail/senha (só contas em `admins/{uid}`),
-catálogo público em `catalog/main`, custos em `catalog_private/main`, fotos em Storage `product-images/`.
+catálogo público em `catalog/main`, custos em `catalog_private/main`. Fotos no Cloudflare R2
+via Worker ([`cloudflare/README.md`](cloudflare/README.md)).
 
 **Setup:** [`firebase/SETUP.md`](firebase/SETUP.md)
 
@@ -36,7 +37,7 @@ catálogo público em `catalog/main`, custos em `catalog_private/main`, fotos em
 node scripts/setup-firebase.mjs --project=ID_DO_PROJETO_WIMARI
 ```
 
-Ainda no Console: criar projeto/Firestore/Storage, ativar E-mail/senha, criar a conta da cliente e o documento `admins/{uid}`.
+Ainda no Console: criar projeto/Firestore, ativar E-mail/senha, criar a conta da cliente e o documento `admins/{uid}`.
 
 Persistência só no Firebase. Vitrine lê Firestore (fallback de leitura: seed JSON).
 
@@ -63,7 +64,7 @@ Persistência só no Firebase. Vitrine lê Firestore (fallback de leitura: seed 
 
 ## Stack
 
-HTML5 + Tailwind CSS (CDN) + Alpine.js + Firebase (Auth, Firestore, Storage) + seed JSON.
+HTML5 + Tailwind CSS (CDN) + Alpine.js + Firebase (Auth, Firestore) + Cloudflare (Worker + R2 para fotos) + seed JSON.
 
 ## Ícones
 

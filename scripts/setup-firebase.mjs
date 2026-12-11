@@ -2,10 +2,10 @@
  * Liga o site ao projeto Firebase próprio da Wimari (ver firebase/SETUP.md):
  * 1) lista/cria app Web "wimari"
  * 2) escreve js/firebase-config.js (commit) e .firebaserc
- * 3) faz deploy das rules (Firestore + Storage)
+ * 3) faz deploy das regras do Firestore
  *
  * Pré-requisito: `npx firebase-tools login` e o projeto já criado no Console
- * (com Firestore e Storage ativados).
+ * (com Firestore e Authentication ativados). Fotos: Cloudflare R2 (cloudflare/README.md).
  *
  * Uso:
  *   node scripts/setup-firebase.mjs --project=ID_DO_PROJETO_WIMARI
@@ -109,13 +109,12 @@ const configPath = path.join(root, 'js', 'firebase-config.js');
 const file = `/**
  * Config Firebase da Web app Wimari (projeto próprio da loja).
  * Gerado por scripts/setup-firebase.mjs — projeto: ${projectId}.
- * Valores públicos por natureza (a segurança está nas regras do Firestore/Storage).
+ * Valores públicos por natureza (a segurança está nas regras do Firestore).
  */
 window.WIMARI_FIREBASE_CONFIG = {
   apiKey: ${JSON.stringify(cfg.apiKey || '')},
   authDomain: ${JSON.stringify(cfg.authDomain || '')},
   projectId: ${JSON.stringify(cfg.projectId || projectId)},
-  storageBucket: ${JSON.stringify(cfg.storageBucket || `${projectId}.appspot.com`)},
   messagingSenderId: ${JSON.stringify(cfg.messagingSenderId || '')},
   appId: ${JSON.stringify(cfg.appId || appId)},
 };
@@ -124,16 +123,16 @@ writeFileSync(configPath, file, 'utf8');
 console.log(`Escrito: ${configPath} e .firebaserc — faça commit dos dois.`);
 
 if (!skipDeploy) {
-  console.log('3/3 — Deploy rules (Firestore + Storage)…');
+  console.log('3/3 — Deploy das regras do Firestore…');
   if (!existsSync(path.join(root, 'firebase.json'))) {
     console.error('firebase.json em falta.');
     process.exit(1);
   }
   try {
-    const deployOut = runFirebase(['deploy', '--only', 'firestore:rules,storage']);
+    const deployOut = runFirebase(['deploy', '--only', 'firestore:rules']);
     console.log(deployOut);
   } catch (err) {
-    console.warn('Deploy de rules falhou (pode precisar ativar Firestore/Storage no Console).');
+    console.warn('Deploy das regras falhou (ative o Firestore no Console e tente de novo).');
     console.warn(err.stderr || err.message || err);
   }
 } else {

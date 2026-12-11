@@ -749,8 +749,8 @@ document.addEventListener('alpine:init', () => {
         });
         if (!ok) return;
       }
-      // Fotos enviadas nesta edição e não salvas ficam órfãs no Storage.
-      window.CatalogStore.deleteUnusedImages(this.sessionUploads, this.products);
+      // Fotos enviadas nesta edição e não salvas ficariam órfãs no R2.
+      window.WimariImages.deleteUnused(this.sessionUploads, this.products);
       this.closeCreate();
     },
 
@@ -880,7 +880,7 @@ document.addEventListener('alpine:init', () => {
             job.status = 'processing';
             const optimized = await optimize(job.file);
             job.status = 'uploading';
-            const url = await window.CatalogStore.uploadImage(optimized.blob, {
+            const url = await window.WimariImages.upload(optimized.blob, {
               productId: form.id,
               index: form.images.length,
               fileName: optimized.fileName,
@@ -888,7 +888,7 @@ document.addEventListener('alpine:init', () => {
             });
             if (this.createForm !== form) {
               // formulário fechado durante o envio: a foto não pertence a nada
-              window.CatalogStore.deleteUnusedImages([url], this.products);
+              window.WimariImages.deleteUnused([url], this.products);
               continue;
             }
             form.images.push(url);
@@ -1012,7 +1012,7 @@ document.addEventListener('alpine:init', () => {
         this.products = next;
         this.saveState = 'idle';
         const dropped = [...this.originalImages, ...this.sessionUploads].filter((u) => !product.images.includes(u));
-        window.CatalogStore.deleteUnusedImages(dropped, next);
+        window.WimariImages.deleteUnused(dropped, next);
         return true;
       } catch (err) {
         await this.handleSaveError(err);
@@ -1072,7 +1072,7 @@ document.addEventListener('alpine:init', () => {
       try {
         await this.persist(next);
         this.products = next;
-        window.CatalogStore.deleteUnusedImages([...(removed?.images || []), ...this.sessionUploads], next);
+        window.WimariImages.deleteUnused([...(removed?.images || []), ...this.sessionUploads], next);
         this.closeCreate();
         this.showFeedback('Produto removido');
       } catch (err) {

@@ -319,29 +319,6 @@ window.CatalogStore = (() => {
     });
   }
 
-  async function uploadImage(blobOrDataUrl, meta) {
-    if (!firebaseReady()) throw new Error('Firebase não configurado.');
-    return window.WimariFirebase.uploadProductImage(blobOrDataUrl, meta);
-  }
-
-  /**
-   * Apaga do Storage as fotos que nenhum produto do catálogo usa mais.
-   * Melhor esforço: falhas ficam só no console (a foto órfã não quebra nada).
-   */
-  async function deleteUnusedImages(urls, products) {
-    if (!firebaseReady()) return;
-    const inUse = new Set();
-    (products || []).forEach((p) => (p.images || []).forEach((u) => inUse.add(u)));
-    const targets = [...new Set(urls || [])].filter((u) => u && !inUse.has(u));
-    await Promise.all(
-      targets.map((url) =>
-        window.WimariFirebase.deleteProductImage(url).catch((err) => {
-          console.warn('[CatalogStore] Não foi possível apagar a foto', url, err);
-        })
-      )
-    );
-  }
-
   return {
     ACTIVE_OPTIONS,
     CATEGORY_SKU_PREFIX,
@@ -366,8 +343,6 @@ window.CatalogStore = (() => {
     loadForVitrine,
     loadForAdmin,
     saveCatalog,
-    uploadImage,
-    deleteUnusedImages,
     slugify,
     uniqueId,
     categorySkuPrefix,

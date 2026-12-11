@@ -1,0 +1,13 @@
+# Worker de fotos da Wimari — ver cloudflare/README.md
+name = "wimari-images"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "wimari-images"
+
+[vars]
+FIREBASE_PROJECT_ID = "wimari-a976d"
+# Origens que podem enviar/apagar fotos (localhost é sempre aceite)
+ALLOWED_ORIGINS = "https://wimaricosmetic.vercel.app"

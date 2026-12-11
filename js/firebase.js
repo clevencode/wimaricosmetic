@@ -1,5 +1,5 @@
 /**
- * Init Firebase Wimari (Auth + Firestore + Storage).
+ * Init Firebase Wimari (Auth + Firestore). Fotos: Cloudflare R2 (admin/js/image-store.js).
  * Config: js/firebase-config.js (gerado por scripts/setup-firebase.mjs)
  * Setup: firebase/SETUP.md
  */
@@ -7,12 +7,10 @@ window.WimariFirebase = (() => {
   const CATALOG_DOC_PATH = { collection: 'catalog', id: 'main' };
   // Dados só da loja (preço de custo): leitura/escrita apenas com login — ver firestore.rules.
   const PRIVATE_DOC_PATH = { collection: 'catalog_private', id: 'main' };
-  const STORAGE_PREFIX = 'product-images';
 
   let app = null;
   let auth = null;
   let db = null;
-  let storage = null;
 
   function cleanEnv(value) {
     return String(value ?? '')
@@ -27,10 +25,8 @@ window.WimariFirebase = (() => {
     const projectId = cleanEnv(merged.projectId);
     const appId = cleanEnv(merged.appId);
     if (!apiKey || !authDomain || !projectId || !appId) return null;
-    const storageBucket =
-      cleanEnv(merged.storageBucket) || `${projectId}.appspot.com`;
     const messagingSenderId = cleanEnv(merged.messagingSenderId) || undefined;
-    return { apiKey, authDomain, projectId, storageBucket, appId, messagingSenderId };
+    return { apiKey, authDomain, projectId, appId, messagingSenderId };
   }
 
   function isConfigured() {
@@ -66,13 +62,6 @@ window.WimariFirebase = (() => {
     ensureApp();
     db = firebase.firestore();
     return db;
-  }
-
-  function getStorage() {
-    if (storage) return storage;
-    ensureApp();
-    storage = firebase.storage();
-    return storage;
   }
 
   function catalogRef() {
@@ -123,6 +112,11 @@ window.WimariFirebase = (() => {
   }
 
   /** A conta logada é admin da loja? (documento admins/{uid}, ver firestore.rules) */
+  /** ID token da sessão (o Worker das fotos usa-o para confirmar o admin). */
+  async function idToken() {
+    return requireUser().getIdToken();
+  }
+
   async function isStoreAdmin() {
     const user = requireUser();
     const snap = await getDb().collection('admins').doc(user.uid).get();
@@ -186,46 +180,6 @@ window.WimariFirebase = (() => {
     return { seeded: true, catalog: payload };
   }
 
-  function dataUrlToBlob(dataUrl) {
-    const parts = String(dataUrl || '').split(',');
-    const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
-    const raw = atob(parts[1] || '');
-    const arr = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i += 1) arr[i] = raw.charCodeAt(i);
-    return new Blob([arr], { type: mime });
-  }
-
-  async function uploadProductImage(
-    dataUrlOrBlob,
-    { productId, index, fileName, contentType } = {},
-  ) {
-    requireUser();
-    const blob =
-      dataUrlOrBlob instanceof Blob ? dataUrlOrBlob : dataUrlToBlob(dataUrlOrBlob);
-    const safeId =
-      String(productId || 'produto')
-        .replace(/[^a-zA-Z0-9_-]/g, '')
-        .slice(0, 48) || 'produto';
-    const mime = contentType || blob.type || 'image/webp';
-    const ext = mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : 'webp';
-    const objectName =
-      fileName && String(fileName).trim()
-        ? String(fileName).replace(/[/\\]/g, '')
-        : `${Date.now()}-${index || 0}.${ext}`;
-    const path = `${STORAGE_PREFIX}/${safeId}/${objectName}`;
-    const ref = getStorage().ref().child(path);
-    await ref.put(blob, { contentType: mime });
-    return ref.getDownloadURL();
-  }
-
-  /** Apaga uma foto do Storage pela URL de download (só fotos de product-images/). */
-  async function deleteProductImage(url) {
-    requireUser();
-    const ref = getStorage().refFromURL(url);
-    if (!ref.fullPath.startsWith(`${STORAGE_PREFIX}/`)) return;
-    await ref.delete();
-  }
-
   return {
     CATALOG_DOC_PATH,
     PRIVATE_DOC_PATH,
@@ -233,7 +187,6 @@ window.WimariFirebase = (() => {
     ensureApp,
     getAuth,
     getDb,
-    getStorage,
     onAuth,
     signIn,
     signOut,
@@ -244,7 +197,6 @@ window.WimariFirebase = (() => {
     loadPrivate,
     saveCatalog,
     seedCatalogIfEmpty,
-    uploadProductImage,
-    deleteProductImage,
+    idToken,
   };
 })();

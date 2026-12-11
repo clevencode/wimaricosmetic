@@ -3,4 +3,6 @@ window.VITRINE_CONFIG = {
   brandTagline: 'cosmeticos & Perfumaria',
   whatsappNumber: '555194657868',
   shareBaseUrl: typeof window !== 'undefined' ? window.location.origin + window.location.pathname : '',
+  /** Worker Cloudflare das fotos (cloudflare/README.md), ex.: https://wimari-images.<conta>.workers.dev */
+  imagesBaseUrl: '',
 };

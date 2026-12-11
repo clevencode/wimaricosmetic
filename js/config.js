@@ -4,5 +4,5 @@ window.VITRINE_CONFIG = {
   whatsappNumber: '555194657868',
   shareBaseUrl: typeof window !== 'undefined' ? window.location.origin + window.location.pathname : '',
   /** Worker Cloudflare das fotos (cloudflare/README.md), ex.: https://wimari-images.<conta>.workers.dev */
-  imagesBaseUrl: '',
+  imagesBaseUrl: 'https://wimari-images.clevypetit.workers.dev',
 };

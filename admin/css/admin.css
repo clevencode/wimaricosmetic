@@ -1,25 +1,27 @@
 :root {
-  --ink: #1a1a1a;
-  --muted: #6f6a64;
-  --line: rgba(26, 26, 26, 0.08);
+  /* Monocromático + flat: só preto, branco e cinzas neutros; sem sombras. */
+  --ink: #111111;
+  --muted: #6b6b6b;
+  --line: #e3e3e3;
+  --line-strong: #111111;
   --surface: #ffffff;
-  --canvas: #f4f1ec;
-  --sand: #efeae3;
-  --accent: #6f8f7a;
-  --accent-hover: #5d7c68;
-  --accent-soft: #e6efe9;
-  --status-ok-bg: #e7f5ee;
-  --status-ok-fg: #1f6b45;
-  --status-warn-bg: #f8ebe3;
-  --status-warn-fg: #9a4d2a;
-  --status-draft-bg: #eeebe7;
-  --status-draft-fg: #5c564f;
-  --danger: #b42318;
-  --danger-bg: #fef3f2;
+  --canvas: #f5f5f5;
+  --sand: #ededed;
+  --accent: #111111;
+  --accent-hover: #333333;
+  --accent-soft: #ededed;
+  --status-ok-bg: #ededed;
+  --status-ok-fg: #111111;
+  --status-warn-bg: #ffffff;
+  --status-warn-fg: #111111;
+  --status-draft-bg: transparent;
+  --status-draft-fg: #6b6b6b;
+  --danger: #111111;
+  --danger-bg: #ededed;
   --nav-h: 4.6rem;
   --fab-size: 3.65rem;
   --create-footer-h: 4.5rem;
-  --icon-idle: #8a847c;
+  --icon-idle: #9a9a9a;
   --icon-active: var(--accent);
 }
 
@@ -41,8 +43,7 @@ body.admin-shell {
 
 .admin-header {
   border-bottom: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
+  background: #ffffff;
 }
 
 .source-pill {
@@ -70,12 +71,11 @@ body.admin-shell {
 }
 
 .admin-field:focus {
-  border-color: rgba(26, 26, 26, 0.28);
-  box-shadow: 0 0 0 3px rgba(26, 26, 26, 0.06);
+  border-color: var(--ink);
 }
 
 .admin-field:disabled {
-  background: #f3f1ee;
+  background: #f0f0f0;
   color: var(--muted);
 }
 
@@ -126,13 +126,14 @@ body.admin-shell {
 }
 
 .btn-danger {
-  border: 1px solid #fecdca;
+  border: 1px solid var(--line);
   background: #fff;
   color: var(--danger);
 }
 
 .btn-danger:hover {
-  background: var(--danger-bg);
+  background: var(--ink);
+  color: #fff;
 }
 
 /* Viewer */
@@ -164,7 +165,6 @@ body.admin-shell {
   border-radius: 0.95rem;
   background: #fff;
   padding: 0.35rem 0.35rem 0.35rem 0.85rem;
-  box-shadow: 0 1px 2px rgba(26, 26, 26, 0.03);
 }
 
 .search-bar__icon {
@@ -183,7 +183,7 @@ body.admin-shell {
 }
 
 .search-bar__input::placeholder {
-  color: #9a948c;
+  color: #9a9a9a;
 }
 
 .search-bar__filter {
@@ -223,7 +223,6 @@ body.admin-shell {
   border-radius: 0.95rem;
   border: 1px solid var(--line);
   background: #fff;
-  box-shadow: 0 14px 32px rgba(26, 26, 26, 0.14);
 }
 
 .filter-menu__label {
@@ -295,8 +294,7 @@ body.admin-shell {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: rgba(244, 241, 236, 0.96);
-  backdrop-filter: blur(10px);
+  background: var(--canvas);
   border-bottom: 1px solid var(--line);
   padding: 0.75rem 1rem 0.9rem;
 }
@@ -377,7 +375,7 @@ body.admin-shell {
 
 .photo-add {
   border-radius: 0.85rem;
-  border: 1.5px dashed rgba(26, 26, 26, 0.22);
+  border: 1.5px dashed #bdbdbd;
   background: #fff;
   color: var(--muted);
   display: flex;
@@ -394,7 +392,7 @@ body.admin-shell {
 .photo-add__spinner {
   width: 1.15rem;
   height: 1.15rem;
-  border: 2px solid rgba(26, 26, 26, 0.12);
+  border: 2px solid #d6d6d6;
   border-top-color: var(--accent-hover);
   border-radius: 999px;
   animation: photo-spin 0.7s linear infinite;
@@ -440,9 +438,8 @@ body.admin-shell {
   bottom: 0;
   z-index: 40;
   padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
-  background: rgba(255, 255, 255, 0.96);
+  background: #ffffff;
   border-top: 1px solid var(--line);
-  backdrop-filter: blur(10px);
 }
 
 .create-footer__actions {
@@ -462,7 +459,7 @@ body.admin-shell {
   flex: 0 1 auto;
   white-space: nowrap;
   color: var(--accent-hover);
-  border-color: rgba(90, 122, 101, 0.28);
+  border-color: var(--line);
 }
 
 .create-footer__primary {
@@ -495,11 +492,10 @@ body.admin-shell {
   border-radius: 1rem;
   background: #fff;
   padding: 0.75rem;
-  box-shadow: 0 1px 3px rgba(26, 26, 26, 0.04);
 }
 
 .product-card--draft {
-  background: #fbfaf8;
+  background: #fafafa;
 }
 
 .product-card__media {
@@ -629,21 +625,26 @@ body.admin-shell {
 .status-badge--warn {
   background: var(--status-warn-bg);
   color: var(--status-warn-fg);
+  box-shadow: none;
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
 }
 
 .status-badge--danger {
-  background: var(--danger-bg);
-  color: var(--danger);
+  background: var(--ink);
+  color: #fff;
 }
 
 .status-badge--muted {
-  background: #ebebeb;
-  color: #4a4a4a;
+  background: #ededed;
+  color: #6b6b6b;
 }
 
 .status-badge--draft {
   background: var(--status-draft-bg);
   color: var(--status-draft-fg);
+  outline: 1px dashed #9a9a9a;
+  outline-offset: -1px;
 }
 
 /* Estoque rápido */
@@ -672,7 +673,7 @@ body.admin-shell {
 }
 
 .qty__btn:disabled {
-  color: #c4bfb8;
+  color: #bdbdbd;
 }
 
 .qty__input {
@@ -811,17 +812,16 @@ body.admin-shell {
   border: 0;
   background: var(--accent-soft);
   color: var(--accent-hover);
-  box-shadow: 0 1px 2px rgba(111, 143, 122, 0.18);
 }
 
 .edit-icon-btn:active {
-  background: #d7e6dc;
+  background: #dcdcdc;
 }
 
 .empty-state {
-  border: 1px dashed rgba(26, 26, 26, 0.14);
+  border: 1px dashed #c4c4c4;
   border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.55);
+  background: transparent;
   padding: 2rem 1.25rem;
   text-align: center;
 }
@@ -838,17 +838,17 @@ body.admin-shell {
 
 .skeleton-block {
   border-radius: 0.65rem;
-  background: linear-gradient(90deg, #ebe7e1 25%, #f5f2ed 50%, #ebe7e1 75%);
-  background-size: 200% 100%;
+  background: #ebebeb;
   animation: skeleton-shine 1.2s ease-in-out infinite;
 }
 
 @keyframes skeleton-shine {
-  0% {
-    background-position: 200% 0;
-  }
+  0%,
   100% {
-    background-position: -200% 0;
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
   }
 }
 
@@ -862,8 +862,7 @@ body.admin-shell {
   height: calc(var(--nav-h) + env(safe-area-inset-bottom));
   padding: 0.35rem 0.75rem env(safe-area-inset-bottom);
   border-top: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(12px);
+  background: #ffffff;
   display: grid;
   grid-template-columns: 1fr 1fr var(--fab-size) 1fr 1fr;
   align-items: end;
@@ -920,7 +919,6 @@ body.admin-shell {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 10px 24px rgba(111, 143, 122, 0.42);
 }
 
 .fab-create:active {
@@ -932,7 +930,7 @@ body.admin-shell {
   width: 2.6rem;
   height: 1.45rem;
   border-radius: 999px;
-  background: #d4d4d4;
+  background: #cfcfcf;
   transition: background 0.2s ease;
   flex-shrink: 0;
 }
@@ -946,7 +944,6 @@ body.admin-shell {
   border-radius: 999px;
   background: #fff;
   transition: transform 0.2s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 }
 
 .toggle[aria-checked='true'] .toggle__knob {
@@ -988,7 +985,6 @@ body.admin-shell {
   background: #fff;
   border: 1px solid var(--line);
   padding: 1.15rem 1.1rem 1rem;
-  box-shadow: 0 18px 40px rgba(26, 26, 26, 0.18);
 }
 
 .confirm-sheet__title {
@@ -1046,7 +1042,6 @@ body.admin-shell {
   border: 1px solid var(--line);
   background: #fff;
   padding: 1.35rem 1.2rem 1.25rem;
-  box-shadow: 0 12px 32px rgba(26, 26, 26, 0.08);
 }
 
 .login-card__kicker {
@@ -1086,7 +1081,7 @@ body.admin-shell {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border: 1px solid rgba(26, 26, 26, 0.16);
+  border: 1px solid #cfcfcf;
   border-radius: 999px;
   background: #fff;
   color: var(--ink);
@@ -1097,7 +1092,7 @@ body.admin-shell {
 }
 
 .auth-google-btn:hover:not(:disabled) {
-  background: #faf8f5;
+  background: #fafafa;
 }
 
 .auth-google-btn:disabled {
@@ -1181,7 +1176,7 @@ body.admin-shell {
   .product-list__head {
     display: grid;
     padding: 0.6rem 1rem;
-    background: #faf8f5;
+    background: #fafafa;
     border-bottom: 1px solid var(--line);
     font-size: 0.68rem;
     font-weight: 700;
@@ -1205,7 +1200,7 @@ body.admin-shell {
   }
 
   .product-card:hover {
-    background: #fcfbf9;
+    background: #fcfcfc;
   }
 
   .product-card__thumb {
@@ -1271,7 +1266,7 @@ body.admin-shell {
   width: 1rem;
   height: 1rem;
   border-radius: 999px;
-  border: 1.5px solid #c9c3bb;
+  border: 1.5px solid #bdbdbd;
   font-size: 0.6rem;
   font-weight: 800;
 }
@@ -1365,7 +1360,6 @@ body.admin-shell {
 .admin-field--error,
 .admin-field--error:focus {
   border-color: var(--danger);
-  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.08);
 }
 
 .link-btn {
@@ -1402,8 +1396,7 @@ body.admin-shell {
 }
 
 .money-field:focus-within {
-  border-color: rgba(26, 26, 26, 0.28);
-  box-shadow: 0 0 0 3px rgba(26, 26, 26, 0.06);
+  border-color: var(--ink);
 }
 
 .money-field--error,
@@ -1412,7 +1405,7 @@ body.admin-shell {
 }
 
 .money-field--disabled {
-  background: #f3f1ee;
+  background: #f0f0f0;
 }
 
 .money-field__prefix {
@@ -1555,7 +1548,7 @@ body.admin-shell {
   height: 1.75rem;
   border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
+  background: #ffffff;
   color: var(--ink);
 }
 
@@ -1567,7 +1560,7 @@ body.admin-shell {
   justify-content: center;
   gap: 0.2rem;
   padding: 0.3rem;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.5));
+  background: rgba(0, 0, 0, 0.6);
 }
 
 .photo-tile__actions button {
@@ -1578,7 +1571,7 @@ body.admin-shell {
   height: 1.9rem;
   border: 0;
   border-radius: 0.5rem;
-  background: rgba(255, 255, 255, 0.92);
+  background: #ffffff;
   color: var(--ink);
   padding: 0 0.35rem;
 }
@@ -1668,7 +1661,7 @@ body.admin-shell {
   aspect-ratio: 4 / 5;
   border-radius: 0.75rem;
   overflow: hidden;
-  background: #eef8c4;
+  background: #ededed;
 }
 
 .preview-card__media img {
@@ -1688,7 +1681,7 @@ body.admin-shell {
   top: 0.45rem;
   left: 0.45rem;
   border-radius: 999px;
-  background: rgba(17, 17, 17, 0.82);
+  background: rgba(17, 17, 17, 0.9);
   color: #fff;
   padding: 0.12rem 0.5rem;
   font-size: 0.6rem;
@@ -1718,7 +1711,7 @@ body.admin-shell {
 .preview-card__price {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #c2185b;
+  color: var(--ink);
 }
 
 /* Painel (Home) */
@@ -1758,7 +1751,7 @@ body.admin-shell {
 }
 
 .metric:hover {
-  border-color: rgba(26, 26, 26, 0.2);
+  border-color: #c4c4c4;
 }
 
 .metric__value {

@@ -54,6 +54,8 @@ window.WimariFirebase = (() => {
     if (auth) return auth;
     ensureApp();
     auth = firebase.auth();
+    // E-mails do Firebase (redefinição de senha, confirmação) em português.
+    auth.languageCode = 'pt-BR';
     return auth;
   }
 
@@ -84,15 +86,54 @@ window.WimariFirebase = (() => {
     return getAuth().onAuthStateChanged(callback);
   }
 
+  /** Volta ao admin depois de clicar no link do e-mail (domínio precisa estar autorizado). */
+  function adminContinueSettings() {
+    return { url: `${window.location.origin}/admin/`, handleCodeInApp: false };
+  }
+
   /**
-   * Login Google (fluxo web do BiblosApp — consumerFirebaseAuth.ts):
-   * popup com escolha de conta. Quem é admin decide-o `admins/{e-mail}`.
+   * Login com e-mail e senha (Firebase Auth). Quem é admin decide-o `admins/{e-mail}`.
+   * Contas são criadas só no Console — não há cadastro público.
    */
-  async function signInWithGoogle() {
-    const provider = new firebase.auth.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-    const cred = await getAuth().signInWithPopup(provider);
+  async function signInWithPassword(email, password) {
+    const cred = await getAuth().signInWithEmailAndPassword(String(email).trim(), password);
     return cred.user;
+  }
+
+  /**
+   * Envia o link de redefinição. A página de nova senha é a do próprio Firebase
+   * (/__/auth/action). Conta inexistente não gera erro visível (anti-enumeração).
+   */
+  async function sendPasswordReset(email) {
+    try {
+      await getAuth().sendPasswordResetEmail(String(email).trim(), adminContinueSettings());
+    } catch (err) {
+      if (err?.code === 'auth/user-not-found') return;
+      throw err;
+    }
+  }
+
+  async function sendEmailVerification() {
+    await requireUser().sendEmailVerification(adminContinueSettings());
+  }
+
+  /**
+   * Relê a conta depois que ela confirmou o e-mail noutro separador e renova o
+   * token: as regras e o Worker leem `email_verified` do token, não do objeto user.
+   */
+  async function refreshUser() {
+    const user = requireUser();
+    await user.reload();
+    await user.getIdToken(true);
+    return getAuth().currentUser;
+  }
+
+  /** Troca de senha: o Firebase exige reautenticação com a senha atual. */
+  async function changePassword(currentPassword, newPassword) {
+    const user = requireUser();
+    const credential = firebase.auth.EmailAuthProvider.credential(user.email, currentPassword);
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
   }
 
   async function signOut() {
@@ -122,7 +163,7 @@ window.WimariFirebase = (() => {
     return requireUser().getIdToken();
   }
 
-  /** Admin = documento admins/{e-mail da conta Google} (regras: firebase/firestore.rules). */
+  /** Admin = documento admins/{e-mail da conta} (regras: firebase/firestore.rules). */
   async function isStoreAdmin() {
     const email = String(requireUser().email || '').toLowerCase();
     if (!email) return false;
@@ -195,7 +236,11 @@ window.WimariFirebase = (() => {
     getAuth,
     getDb,
     onAuth,
-    signInWithGoogle,
+    signInWithPassword,
+    sendPasswordReset,
+    sendEmailVerification,
+    refreshUser,
+    changePassword,
     signOut,
     currentUser,
     requireUser,

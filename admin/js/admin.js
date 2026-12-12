@@ -2,15 +2,41 @@ const MAX_PHOTOS = 5;
 // Ordem visual dos campos com erro (para rolar até o primeiro).
 const FORM_FIELD_ORDER = ['photos', 'name', 'ref', 'description', 'price', 'cost'];
 
-/** Códigos Firebase Auth → mensagem (mapa do BiblosApp — mapAuthErrorToMessage.ts). */
+const MIN_PASSWORD_LENGTH = 8;
+const LAST_EMAIL_KEY = 'wimari_admin_email';
+const VERIFY_RESEND_COOLDOWN_S = 60;
+
+/**
+ * Modo de teste da interface: só em localhost, com ?teste na URL. Entra sem conta,
+ * com produtos de exemplo, e nada é gravado (Firestore e fotos ficam simulados).
+ */
+const PREVIEW_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+const PREVIEW_ALLOWED =
+  PREVIEW_HOSTS.includes(window.location.hostname) || window.location.hostname.endsWith('.localhost');
+const PREVIEW_REQUESTED = new URLSearchParams(window.location.search).has('teste');
+const PREVIEW_CATALOG_PATH = '../dev/catalogo-teste.json';
+
+/**
+ * Códigos Firebase Auth → mensagem. Credencial errada tem sempre a mesma
+ * mensagem, para não revelar se o e-mail tem conta.
+ */
 const AUTH_ERROR_MESSAGES = {
-  'auth/popup-closed-by-user': 'Login cancelado.',
-  'auth/cancelled-popup-request': 'Login cancelado.',
-  'auth/popup-blocked': 'O navegador bloqueou a janela do Google. Permita popups para este site.',
-  'auth/operation-not-allowed': 'Login com Google não está ativado no Firebase.',
-  'auth/too-many-requests': 'Muitas tentativas. Aguarde e tente de novo.',
+  'auth/invalid-credential': 'E-mail ou senha incorretos.',
+  'auth/invalid-login-credentials': 'E-mail ou senha incorretos.',
+  'auth/wrong-password': 'E-mail ou senha incorretos.',
+  'auth/user-not-found': 'E-mail ou senha incorretos.',
+  'auth/invalid-email': 'E-mail inválido.',
+  'auth/missing-email': 'Digite o e-mail.',
+  'auth/missing-password': 'Digite a senha.',
+  'auth/user-disabled': 'Esta conta foi desativada. Fale com o responsável pelo site.',
+  'auth/weak-password': `Senha fraca: use pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`,
+  'auth/password-does-not-meet-requirements': 'A senha não atende aos requisitos de segurança.',
+  'auth/requires-recent-login': 'Por segurança, saia, entre de novo e repita a troca.',
+  'auth/operation-not-allowed': 'Login com e-mail e senha não está ativado no Firebase.',
+  'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
   'auth/network-request-failed': 'Sem conexão. Confira a internet e tente de novo.',
   'auth/unauthorized-domain': 'Domínio não autorizado no Firebase Auth.',
+  'auth/unauthorized-continue-uri': 'Domínio não autorizado no Firebase Auth.',
 };
 
 /** Código auth/* do erro (do campo `code` ou do texto da mensagem). */
@@ -33,7 +59,26 @@ document.addEventListener('alpine:init', () => {
     authReady: false,
     authUser: null,
     authError: '',
+    authNotice: '',
     authBusy: false,
+    // login | forgot | verify
+    authScreen: 'login',
+    loginEmail: '',
+    loginPassword: '',
+    showPassword: false,
+    pendingUser: null,
+    verifyCooldown: 0,
+    verifyTimer: null,
+    previewMode: false,
+    previewAllowed: PREVIEW_ALLOWED,
+
+    // Perfil → alterar senha
+    pwCurrent: '',
+    pwNew: '',
+    pwConfirm: '',
+    pwBusy: false,
+    pwError: '',
+    resetLinkBusy: false,
 
     view: 'home',
     navTab: 'home',
@@ -94,22 +139,79 @@ document.addEventListener('alpine:init', () => {
         return;
       }
 
-      window.AdminAuth.onAuth(async (user) => {
-        if (user && !(await this.confirmStoreAdmin())) return;
-        this.authUser = user;
-        this.authReady = true;
-        if (!user) {
-          this.categories = [];
-          this.products = [];
-          this.loading = false;
-          this.error = null;
-          return;
-        }
-        await this.loadCatalog();
-      });
+      if (PREVIEW_ALLOWED && PREVIEW_REQUESTED) {
+        await this.enterPreview();
+        return;
+      }
+
+      try {
+        this.loginEmail = localStorage.getItem(LAST_EMAIL_KEY) || '';
+      } catch {
+        /* localStorage indisponível: segue sem lembrar o e-mail */
+      }
+
+      window.AdminAuth.onAuth((user) => this.handleAuthUser(user));
     },
 
-    /** Só contas Google listadas em admins/{e-mail} entram; as outras saem na hora. */
+    async handleAuthUser(user) {
+      this.authReady = true;
+      if (!user) {
+        this.authUser = null;
+        this.pendingUser = null;
+        if (this.authScreen === 'verify') this.authScreen = 'login';
+        this.categories = [];
+        this.products = [];
+        this.loading = false;
+        this.error = null;
+        return;
+      }
+      // Regras do Firestore e Worker das fotos exigem e-mail confirmado.
+      if (!user.emailVerified) {
+        this.authUser = null;
+        this.pendingUser = user;
+        this.authScreen = 'verify';
+        this.loading = false;
+        return;
+      }
+      this.pendingUser = null;
+      if (!(await this.confirmStoreAdmin())) return;
+      this.authUser = user;
+      this.authScreen = 'login';
+      this.loginPassword = '';
+      await this.loadCatalog();
+    },
+
+    /** Modo de teste local: sem conta, com dados de exemplo e gravações simuladas. */
+    async enterPreview() {
+      this.previewMode = true;
+      this.authUser = { email: 'modo-teste@localhost', emailVerified: true };
+      this.authReady = true;
+      this.loading = true;
+      const store = window.CatalogStore;
+      if (store) store.saveCatalog = async () => {};
+      if (window.WimariImages) {
+        window.WimariImages.upload = async (blob) => URL.createObjectURL(blob);
+        window.WimariImages.deleteUnused = async () => {};
+      }
+      try {
+        const res = await fetch(PREVIEW_CATALOG_PATH, { cache: 'no-store' });
+        const catalog = res.ok ? await res.json() : { categories: [], products: [] };
+        this.categories = catalog.categories || [];
+        this.products = catalog.products || [];
+      } catch {
+        this.categories = [];
+        this.products = [];
+      }
+      this.source = 'preview';
+      this.loading = false;
+    },
+
+    openPreview() {
+      if (!PREVIEW_ALLOWED) return;
+      window.location.search = '?teste';
+    },
+
+    /** Só contas listadas em admins/{e-mail} entram; as outras saem na hora. */
     async confirmStoreAdmin() {
       let allowed = false;
       let message = 'Esta conta não tem acesso ao admin da loja.';
@@ -131,15 +233,150 @@ document.addEventListener('alpine:init', () => {
       return Boolean(this.authUser);
     },
 
+    setAuthScreen(screen) {
+      this.authScreen = screen;
+      this.authError = '';
+      this.authNotice = '';
+      this.showPassword = false;
+    },
+
+    rememberEmail(email) {
+      try {
+        localStorage.setItem(LAST_EMAIL_KEY, email);
+      } catch {
+        /* ignora */
+      }
+    },
+
     async login() {
       this.authError = '';
+      this.authNotice = '';
+      const email = this.loginEmail.trim();
+      if (!email) return (this.authError = 'Digite o e-mail.');
+      if (!this.loginPassword) return (this.authError = 'Digite a senha.');
       this.authBusy = true;
       try {
-        await window.AdminAuth.signInWithGoogle();
+        await window.AdminAuth.signIn(email, this.loginPassword);
+        this.rememberEmail(email);
       } catch (err) {
         this.authError = this.authErrorMessage(err);
       } finally {
         this.authBusy = false;
+      }
+    },
+
+    /** Mesmo aviso exista a conta ou não (anti-enumeração de e-mails). */
+    async requestPasswordReset() {
+      this.authError = '';
+      this.authNotice = '';
+      const email = this.loginEmail.trim();
+      if (!email) return (this.authError = 'Digite o e-mail da conta.');
+      this.authBusy = true;
+      try {
+        await window.AdminAuth.sendPasswordReset(email);
+        this.rememberEmail(email);
+        this.authNotice =
+          'Se este e-mail tiver acesso ao admin, enviamos um link para criar uma nova senha. Confira também o spam.';
+      } catch (err) {
+        this.authError = this.authErrorMessage(err);
+      } finally {
+        this.authBusy = false;
+      }
+    },
+
+    startVerifyCooldown() {
+      this.verifyCooldown = VERIFY_RESEND_COOLDOWN_S;
+      clearInterval(this.verifyTimer);
+      this.verifyTimer = setInterval(() => {
+        this.verifyCooldown -= 1;
+        if (this.verifyCooldown <= 0) clearInterval(this.verifyTimer);
+      }, 1000);
+    },
+
+    async resendVerification() {
+      if (this.verifyCooldown > 0) return;
+      this.authError = '';
+      this.authNotice = '';
+      this.authBusy = true;
+      try {
+        await window.AdminAuth.sendEmailVerification();
+        this.authNotice = 'Link enviado. Abra o e-mail, confirme e volte aqui.';
+        this.startVerifyCooldown();
+      } catch (err) {
+        this.authError = this.authErrorMessage(err);
+      } finally {
+        this.authBusy = false;
+      }
+    },
+
+    async checkVerification() {
+      this.authError = '';
+      this.authNotice = '';
+      this.authBusy = true;
+      try {
+        const user = await window.AdminAuth.refreshUser();
+        if (!user?.emailVerified) {
+          this.authError = 'O e-mail ainda não foi confirmado. Clique no link que enviamos.';
+          return;
+        }
+        await this.handleAuthUser(user);
+      } catch (err) {
+        this.authError = this.authErrorMessage(err);
+      } finally {
+        this.authBusy = false;
+      }
+    },
+
+    async useAnotherAccount() {
+      await window.AdminAuth.signOut();
+      this.setAuthScreen('login');
+    },
+
+    get pwChecks() {
+      return {
+        length: this.pwNew.length >= MIN_PASSWORD_LENGTH,
+        match: this.pwNew !== '' && this.pwNew === this.pwConfirm,
+        different: this.pwNew !== '' && this.pwNew !== this.pwCurrent,
+      };
+    },
+
+    async changePassword() {
+      this.pwError = '';
+      if (this.previewMode) return this.showFeedback('Modo de teste: a senha não é alterada');
+      if (!this.pwCurrent) return (this.pwError = 'Digite a senha atual.');
+      const checks = this.pwChecks;
+      if (!checks.length) return (this.pwError = `A nova senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+      if (!checks.match) return (this.pwError = 'A confirmação não é igual à nova senha.');
+      if (!checks.different) return (this.pwError = 'A nova senha precisa ser diferente da atual.');
+      this.pwBusy = true;
+      try {
+        await window.AdminAuth.changePassword(this.pwCurrent, this.pwNew);
+        this.pwCurrent = '';
+        this.pwNew = '';
+        this.pwConfirm = '';
+        this.showFeedback('Senha alterada');
+      } catch (err) {
+        const code = extractAuthCode(err);
+        this.pwError = ['auth/invalid-credential', 'auth/wrong-password', 'auth/invalid-login-credentials'].includes(code)
+          ? 'Senha atual incorreta.'
+          : this.authErrorMessage(err);
+      } finally {
+        this.pwBusy = false;
+      }
+    },
+
+    async sendOwnResetLink() {
+      if (this.previewMode) return this.showFeedback('Modo de teste: nenhum e-mail é enviado');
+      const email = this.authUser?.email;
+      if (!email) return;
+      this.resetLinkBusy = true;
+      try {
+        await window.AdminAuth.sendPasswordReset(email);
+        this.showFeedback(`Link enviado para ${email}`, 3600);
+      } catch (err) {
+        this.showFeedback(this.authErrorMessage(err), 3600);
+      } finally {
+        this.resetLinkBusy = false;
       }
     },
 
@@ -152,6 +389,10 @@ document.addEventListener('alpine:init', () => {
     },
 
     async logout() {
+      if (this.previewMode) {
+        window.location.href = window.location.pathname;
+        return;
+      }
       await window.AdminAuth.signOut();
       this.view = 'home';
       this.navTab = 'home';
@@ -494,7 +735,7 @@ document.addEventListener('alpine:init', () => {
         categories: this.categories,
         products,
       });
-      this.source = 'firebase';
+      if (!this.previewMode) this.source = 'firebase';
     },
 
     /** Conflito (outro aparelho gravou antes) → recarregar; outros erros → aviso. */

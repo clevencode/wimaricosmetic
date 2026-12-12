@@ -10,8 +10,12 @@ ficam no Cloudflare R2, não no Firebase Storage — ver [`cloudflare/README.md`
 
 1. [console.firebase.google.com](https://console.firebase.google.com) → **Adicionar projeto** → nome `Wimari`.
 2. **Firestore Database** → Criar banco de dados → modo produção → região `southamerica-east1` (São Paulo).
-3. **Authentication** → Começar → **Google** → ativar (e-mail de suporte = o seu).
-   **E-mail/senha** fica desligado: o admin entra só com Google, sem senha.
+3. **Authentication** → Começar → **E-mail/senha** → ativar (só a primeira opção; *link por e-mail* fica desligado).
+   Desative o **Google** se estiver ativo: o admin entra só com e-mail e senha.
+   - **Configurações → Política de senha**: mínimo **8** caracteres, modo *Exigir*.
+   - **Configurações → Proteção contra enumeração de e-mails**: ligada (projetos novos já vêm assim).
+   - **Modelos** (Templates): idioma **Português (Brasil)**, nome do remetente **Wimari**.
+     Os links de *redefinição de senha* e *confirmação de e-mail* usam a página pronta do Firebase.
 4. **Authentication → Configurações → Domínios autorizados** → `localhost` e `wimaricosmetic.vercel.app`.
 
 ## 2. Ligar o site ao projeto
@@ -29,16 +33,28 @@ segurança está nas regras).
 
 ## 3. Conta da loja
 
-Liberar uma conta Google = **um documento com o e-mail dela**:
+Não há cadastro pelo site. A senha é **só da cliente**: quem configura nunca a conhece.
 
-1. **Firestore → Iniciar coleção** `admins` (nas próximas: **Adicionar documento**).
-2. **ID do documento** = o e-mail Google em minúsculas, ex.: `loja.wimari@gmail.com`.
-   Pode deixar sem campos (ou um campo `nome`).
-3. Abra `/admin/` → **Entrar com Google** com essa conta.
+1. **Authentication → Usuários → Adicionar usuário**: e-mail da loja (um e-mail que a cliente
+   controla) e uma senha provisória aleatória — não guarde nem envie essa senha.
+2. **Firestore → Iniciar coleção** `admins` (nas próximas: **Adicionar documento**).
+   **ID do documento** = o mesmo e-mail em minúsculas, ex.: `loja.wimari@gmail.com`. Pode ficar sem campos.
+3. A cliente abre `/admin/` → **Esqueci minha senha** → recebe o link e cria a própria senha.
+4. No primeiro acesso o admin pede para **confirmar o e-mail** (as regras e o Worker das fotos
+   exigem e-mail confirmado): **Enviar link de confirmação** → clicar no e-mail → **Já confirmei**.
 
-Só contas com documento em `admins/` entram no admin, gravam o catálogo e enviam fotos. Estar
-logado não basta: qualquer pessoa com conta Google consegue entrar no Firebase Auth. Para tirar
-o acesso de alguém, apague o documento com o e-mail dela.
+Depois disso ela troca a senha em **Perfil → Alterar senha** e, se esquecer, usa **Esqueci minha senha**.
+
+Só contas com documento em `admins/` entram no admin, gravam o catálogo e enviam fotos. Para tirar
+o acesso de alguém, apague o documento com o e-mail dela (e, se quiser, desative o usuário em Authentication).
+Se a cliente perder o acesso ao próprio e-mail, só o dono do projeto resolve: em Authentication,
+troque o e-mail do usuário (e o documento em `admins/`).
+
+## Modo de teste da interface (sem login)
+
+Só em `localhost`: abra `/admin/?teste` (ou o botão **Modo de teste** na tela de login). Entra sem
+conta, com os produtos de exemplo de `dev/catalogo-teste.json`, e **nada é gravado** — catálogo,
+fotos e senha ficam simulados. Em produção o modo não existe (e `dev/` está no `.vercelignore`).
 
 ## Primeiro uso
 
@@ -49,7 +65,7 @@ o acesso de alguém, apague o documento com o e-mail dela.
 - `catalog/main` — catálogo **público** (a vitrine lê sem login). Nunca guardar aqui dados internos.
 - `catalog_private/main` — dados **só da loja** (`costs`: preço de custo por id de produto).
   O admin grava os dois na mesma transação.
-- `admins/{e-mail}` — contas Google com acesso ao admin (só pelo Console).
+- `admins/{e-mail}` — contas com acesso ao admin (só pelo Console).
 - Fotos: Cloudflare R2 via Worker (leitura pública, envio só admin) — [`cloudflare/README.md`](../cloudflare/README.md).
 
 ## Ordem dos scripts na página

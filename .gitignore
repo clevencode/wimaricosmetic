@@ -11,3 +11,6 @@ dist/
 .vscode/
 *.local
 .wrangler/
+
+# Backups locais de dados (não versionar)
+backups/

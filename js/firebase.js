@@ -93,10 +93,19 @@ window.WimariFirebase = (() => {
 
   /**
    * Login com e-mail e senha (Firebase Auth). Quem é admin decide-o `admins/{e-mail}`.
-   * Contas são criadas só no Console — não há cadastro público.
+   * Conta nova: ver signUpWithPassword (primeiro acesso, só com convite em admins/).
    */
   async function signInWithPassword(email, password) {
     const cred = await getAuth().signInWithEmailAndPassword(String(email).trim(), password);
+    return cred.user;
+  }
+
+  /**
+   * Primeiro acesso: a própria cliente cria a conta e a senha. Só entra quem
+   * tem convite (documento admins/{e-mail}), conferido depois de confirmar o e-mail.
+   */
+  async function signUpWithPassword(email, password) {
+    const cred = await getAuth().createUserWithEmailAndPassword(String(email).trim(), password);
     return cred.user;
   }
 
@@ -237,6 +246,7 @@ window.WimariFirebase = (() => {
     getDb,
     onAuth,
     signInWithPassword,
+    signUpWithPassword,
     sendPasswordReset,
     sendEmailVerification,
     refreshUser,

@@ -31,17 +31,18 @@ e publica [`firestore.rules`](firestore.rules).
 Faça commit de `js/firebase-config.js` e `.firebaserc` (são valores públicos; a
 segurança está nas regras).
 
-## 3. Conta da loja
+## 3. Conta da loja (convite)
 
-Não há cadastro pelo site. A senha é **só da cliente**: quem configura nunca a conhece.
+A senha é **só da cliente**: quem configura nunca a conhece. O acesso funciona por **convite**:
 
-1. **Authentication → Usuários → Adicionar usuário**: e-mail da loja (um e-mail que a cliente
-   controla) e uma senha provisória aleatória — não guarde nem envie essa senha.
-2. **Firestore → Iniciar coleção** `admins` (nas próximas: **Adicionar documento**).
-   **ID do documento** = o mesmo e-mail em minúsculas, ex.: `loja.wimari@gmail.com`. Pode ficar sem campos.
-3. A cliente abre `/admin/` → **Esqueci minha senha** → recebe o link e cria a própria senha.
-4. No primeiro acesso o admin pede para **confirmar o e-mail** (as regras e o Worker das fotos
-   exigem e-mail confirmado): **Enviar link de confirmação** → clicar no e-mail → **Já confirmei**.
+1. **Firestore → Iniciar coleção** `admins` (nas próximas: **Adicionar documento**).
+   **ID do documento** = o e-mail da loja em minúsculas (um e-mail que a cliente controla),
+   ex.: `loja.wimari@gmail.com`. Pode ficar sem campos. Esse documento é o convite.
+2. A cliente abre `/admin/` → **Criar conta** (é a tela que aparece no primeiro acesso)
+   → digita esse e-mail e cria a própria senha.
+3. O admin envia sozinho o **link de confirmação** do e-mail; ela clica e toca em **Já confirmei**.
+   (As regras e o Worker das fotos exigem e-mail confirmado.)
+4. Só então o admin confere o convite: e-mail sem documento em `admins/` não entra, mesmo com conta criada.
 
 Depois disso ela troca a senha em **Perfil → Alterar senha** e, se esquecer, usa **Esqueci minha senha**.
 

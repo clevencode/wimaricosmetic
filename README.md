@@ -37,8 +37,8 @@ via Worker ([`cloudflare/README.md`](cloudflare/README.md)).
 node scripts/setup-firebase.mjs --project=ID_DO_PROJETO_WIMARI
 ```
 
-Ainda no Console: criar projeto/Firestore, ativar **E-mail/senha**, criar o usuário da loja e o documento `admins/<e-mail da loja>`.
-A cliente define a própria senha com **Esqueci minha senha**; recuperação e troca de senha ficam no admin.
+Ainda no Console: criar projeto/Firestore, ativar **E-mail/senha** e criar o convite `admins/<e-mail da loja>`.
+No primeiro acesso a cliente usa **Criar conta** (só entra quem tem convite em `admins/`); recuperação e troca de senha ficam no admin.
 
 **Testar a interface sem login (só localhost):** `http://localhost:3000/admin/?teste` — dados de exemplo, nada é gravado.
 

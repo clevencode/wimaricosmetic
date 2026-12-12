@@ -34,6 +34,11 @@ window.AdminAuth = (() => {
     return fb().signInWithPassword(email, password);
   }
 
+  async function signUp(email, password) {
+    requireReady();
+    return fb().signUpWithPassword(email, password);
+  }
+
   async function sendPasswordReset(email) {
     requireReady();
     return fb().sendPasswordReset(email);
@@ -75,6 +80,7 @@ window.AdminAuth = (() => {
     isReady,
     onAuth,
     signIn,
+    signUp,
     sendPasswordReset,
     sendEmailVerification,
     refreshUser,

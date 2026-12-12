@@ -52,6 +52,28 @@
       <div class="login-card">
         <p class="login-card__kicker">Wimari Admin</p>
 
+        <!-- Primeiro acesso: criar conta -->
+        <form x-show="authScreen === 'signup'" class="login-card__form" @submit.prevent="signUp()" novalidate>
+          <h1 class="login-card__title">Criar conta</h1>
+          <p class="login-card__hint">Primeiro acesso? Use o e-mail da loja que recebeu o convite e crie a sua senha.</p>
+          <label class="admin-label" for="signup-email">E-mail</label>
+          <input id="signup-email" type="email" class="admin-field" x-model="loginEmail" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" required />
+          <label class="admin-label mt-3" for="signup-password">Crie uma senha</label>
+          <div class="password-field">
+            <input id="signup-password" :type="showPassword ? 'text' : 'password'" class="admin-field" x-model="loginPassword" autocomplete="new-password" required />
+            <button type="button" class="password-field__toggle" @click="showPassword = !showPassword" :aria-pressed="showPassword" x-text="showPassword ? 'Ocultar' : 'Mostrar'"></button>
+          </div>
+          <label class="admin-label mt-3" for="signup-confirm">Confirme a senha</label>
+          <input id="signup-confirm" :type="showPassword ? 'text' : 'password'" class="admin-field" x-model="signupConfirm" autocomplete="new-password" required />
+          <ul class="pw-rules" aria-live="polite">
+            <li class="pw-rules__item" :class="{ 'pw-rules__item--ok': signupChecks.length }">Pelo menos 8 caracteres</li>
+            <li class="pw-rules__item" :class="{ 'pw-rules__item--ok': signupChecks.match }">Confirmação igual</li>
+          </ul>
+          <p x-show="authError" class="login-card__error" role="alert" x-text="authError"></p>
+          <button type="submit" class="btn btn-primary login-card__submit" :disabled="authBusy" :aria-busy="authBusy" x-text="authBusy ? 'Criando conta…' : 'Criar conta'"></button>
+          <p class="login-card__switch">Já tem conta? <button type="button" class="link-btn" @click="setAuthScreen('login')">Entrar</button></p>
+        </form>
+
         <!-- Entrar -->
         <form x-show="authScreen === 'login'" class="login-card__form" @submit.prevent="login()" novalidate>
           <h1 class="login-card__title">Entrar</h1>
@@ -66,6 +88,7 @@
           <p x-show="authError" class="login-card__error" role="alert" x-text="authError"></p>
           <button type="submit" class="btn btn-primary login-card__submit" :disabled="authBusy" :aria-busy="authBusy" x-text="authBusy ? 'Entrando…' : 'Entrar'"></button>
           <button type="button" class="link-btn login-card__link" @click="setAuthScreen('forgot')">Esqueci minha senha</button>
+          <p class="login-card__switch">Primeiro acesso? <button type="button" class="link-btn" @click="setAuthScreen('signup')">Criar conta</button></p>
           <button x-show="previewAllowed" type="button" class="login-card__preview" @click="openPreview()">Modo de teste (só localhost, sem login)</button>
         </form>
 

@@ -34,6 +34,7 @@ const AUTH_ERROR_MESSAGES = {
   'auth/invalid-email': 'E-mail inválido.',
   'auth/missing-email': 'Digite o e-mail.',
   'auth/missing-password': 'Digite a senha.',
+  'auth/email-already-in-use': 'Este e-mail já tem conta. Use “Entrar” ou “Esqueci minha senha”.',
   'auth/user-disabled': 'Esta conta foi desativada. Fale com o responsável pelo site.',
   'auth/weak-password': `Senha fraca: use pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`,
   'auth/password-does-not-meet-requirements': 'A senha não atende aos requisitos de segurança.',
@@ -67,10 +68,11 @@ document.addEventListener('alpine:init', () => {
     authError: '',
     authNotice: '',
     authBusy: false,
-    // login | forgot | verify
+    // signup | login | forgot | verify
     authScreen: 'login',
     loginEmail: '',
     loginPassword: '',
+    signupConfirm: '',
     showPassword: false,
     pendingUser: null,
     verifyCooldown: 0,
@@ -179,6 +181,8 @@ document.addEventListener('alpine:init', () => {
       } catch {
         /* localStorage indisponível: segue sem lembrar o e-mail */
       }
+      // Primeira vez neste aparelho (nenhum e-mail lembrado) → Criar conta.
+      this.authScreen = this.loginEmail ? 'login' : 'signup';
 
       window.AdminAuth.onAuth((user) => this.handleAuthUser(user));
     },
@@ -245,7 +249,8 @@ document.addEventListener('alpine:init', () => {
     /** Só contas listadas em admins/{e-mail} entram; as outras saem na hora. */
     async confirmStoreAdmin() {
       let allowed = false;
-      let message = 'Esta conta não tem acesso ao admin da loja.';
+      let message =
+        'Este e-mail não tem convite para o admin da loja. Fale com o responsável pelo site para liberar o acesso.';
       try {
         allowed = await window.AdminAuth.isStoreAdmin();
       } catch (err) {
@@ -269,6 +274,8 @@ document.addEventListener('alpine:init', () => {
       this.authError = '';
       this.authNotice = '';
       this.showPassword = false;
+      this.loginPassword = '';
+      this.signupConfirm = '';
     },
 
     rememberEmail(email) {
@@ -289,6 +296,34 @@ document.addEventListener('alpine:init', () => {
       try {
         await window.AdminAuth.signIn(email, this.loginPassword);
         this.rememberEmail(email);
+      } catch (err) {
+        this.authError = this.authErrorMessage(err);
+      } finally {
+        this.authBusy = false;
+      }
+    },
+
+    get signupChecks() {
+      return {
+        length: this.loginPassword.length >= MIN_PASSWORD_LENGTH,
+        match: this.loginPassword !== '' && this.loginPassword === this.signupConfirm,
+      };
+    },
+
+    /** Primeiro acesso: cria a conta; em seguida vem a confirmação do e-mail. */
+    async signUp() {
+      this.authError = '';
+      this.authNotice = '';
+      const email = this.loginEmail.trim();
+      if (!email) return (this.authError = 'Digite o e-mail.');
+      if (!this.signupChecks.length) return (this.authError = `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+      if (!this.signupChecks.match) return (this.authError = 'A confirmação não é igual à senha.');
+      this.authBusy = true;
+      try {
+        await window.AdminAuth.signUp(email, this.loginPassword);
+        this.rememberEmail(email);
+        this.loginPassword = '';
+        this.signupConfirm = '';
       } catch (err) {
         this.authError = this.authErrorMessage(err);
       } finally {

@@ -119,6 +119,7 @@ document.addEventListener('alpine:init', () => {
     dragIndex: null,
     activeOptions: window.CatalogStore?.ACTIVE_OPTIONS || [],
     showHighlights: window.VITRINE_CONFIG?.features?.productHighlights === true,
+    showUsage: window.VITRINE_CONFIG?.features?.productUsage === true,
     showComposition: window.VITRINE_CONFIG?.features?.productComposition === true,
     showSpecs: window.VITRINE_CONFIG?.features?.productSpecs === true,
     showCost: window.VITRINE_CONFIG?.features?.costPrice === true,
@@ -1220,8 +1221,9 @@ document.addEventListener('alpine:init', () => {
         const value = (s.value || '').trim();
         if (label && value) specs.push({ label, value });
       });
-      if (product.usage) specs.push({ label: 'Uso', value: product.usage });
-      if (product.composition) specs.push({ label: 'Composição', value: product.composition });
+      // Campos desligados continuam guardados no produto, mas não vão para a vitrine.
+      if (this.showUsage && product.usage) specs.push({ label: 'Uso', value: product.usage });
+      if (this.showComposition && product.composition) specs.push({ label: 'Composição', value: product.composition });
       product.specs = specs;
       delete product.volume;
       delete product.extraSpecs;

@@ -12,6 +12,8 @@ window.VITRINE_CONFIG = {
   features: {
     /** Destaques (Vegano, Vitamina C…) — campo `actives` */
     productHighlights: false,
+    /** Modo de uso */
+    productUsage: false,
     /** Composição / ativos */
     productComposition: false,
     /** Ficha técnica (linhas extras de detalhe, ex.: textura) */

@@ -139,6 +139,11 @@ document.addEventListener('alpine:init', () => {
         : 'Momentaneamente indisponível — consulte no WhatsApp.';
     },
 
+    /** Catálogo sem nenhum produto publicado (≠ busca/filtro sem resultado). */
+    get catalogEmpty() {
+      return !this.products.some((p) => p.draft !== true);
+    },
+
     get hasActiveFilters() {
       return this.searchQuery.trim() !== '' || this.activeCategory !== 'all';
     },

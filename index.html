@@ -210,7 +210,7 @@
         </section>
 
         <div class="mb-3 flex items-center justify-between gap-3">
-          <p class="text-xs font-medium text-brand-muted" aria-live="polite" x-text="loading ? 'Carregando…' : resultsLabel"></p>
+          <p class="text-xs font-medium text-brand-muted" aria-live="polite" x-show="loading || !catalogEmpty" x-text="loading ? 'Carregando…' : resultsLabel"></p>
           <button
             type="button"
             x-show="hasActiveFilters"
@@ -225,7 +225,24 @@
         <div x-show="!loading && error" class="rounded-2xl border border-red-200 bg-red-50 px-4 py-6 text-center text-sm text-red-800" x-text="error"></div>
 
         <div
-          x-show="!loading && !error && filteredProducts.length === 0"
+          x-show="!loading && !error && catalogEmpty"
+          class="flex flex-col items-center justify-center px-4 py-16 text-center"
+        >
+          <p class="text-base font-semibold text-brand-ink">Em breve novos produtos</p>
+          <p class="mt-1 max-w-xs text-sm text-brand-muted">
+            Estamos preparando o catálogo. Enquanto isso, fale com a gente no WhatsApp.
+          </p>
+          <button
+            type="button"
+            @click="openQuoteLead(null)"
+            class="mt-5 rounded-full bg-brand-accent px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-pink-hover"
+          >
+            Falar no WhatsApp
+          </button>
+        </div>
+
+        <div
+          x-show="!loading && !error && !catalogEmpty && filteredProducts.length === 0"
           class="flex flex-col items-center justify-center px-4 py-16 text-center"
         >
           <p class="text-base font-semibold text-brand-ink">Nenhum produto encontrado</p>

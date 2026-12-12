@@ -309,52 +309,70 @@ body.admin-shell {
 .create-top__back {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  margin-left: -0.35rem;
-  padding: 0;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  margin-left: -0.6rem;
+  padding: 0 0.75rem 0 0.6rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: 0.65rem;
   background: transparent;
   color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 650;
 }
 
-.create-top__back:active {
-  background: rgba(26, 26, 26, 0.06);
+.create-top__back:hover,
+.create-top__back:focus-visible {
+  background: var(--sand);
+  outline: none;
 }
 
-.create-top__tools {
+.create-top__menu {
+  position: relative;
   margin-left: auto;
-  display: flex;
+}
+
+.create-top__more {
+  display: inline-flex;
   align-items: center;
-  gap: 1.1rem;
-}
-
-.create-top__tool {
-  border: 0;
-  background: transparent;
-  padding: 0.35rem 0;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: #fff;
+  color: var(--ink);
   font-size: 0.82rem;
   font-weight: 650;
-  color: var(--accent-hover);
 }
 
-.create-top__tool:active {
-  opacity: 0.7;
+.create-top__more:hover,
+.create-top__more[aria-expanded='true'] {
+  border-color: var(--ink);
 }
 
-.create-top__remove {
-  border: 0;
-  background: transparent;
-  padding: 0.35rem 0;
-  font-size: 0.82rem;
-  font-weight: 650;
-  color: var(--danger);
+.action-menu {
+  width: min(17.5rem, calc(100vw - 2rem));
 }
 
-.create-top__remove:active {
-  opacity: 0.7;
+.action-menu .filter-menu__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.action-menu__hint {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.action-menu__danger {
+  margin-top: 0.35rem;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 0.65rem 0.65rem;
+  padding-top: 0.75rem;
+  font-weight: 700;
 }
 
 .create-top__title {
@@ -465,6 +483,21 @@ body.admin-shell {
 .create-footer__primary {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* Botões desativados: cinza, para ficar claro que não há o que fazer */
+.btn:disabled {
+  cursor: not-allowed;
+}
+
+.btn-primary:disabled {
+  border-color: var(--sand);
+  background: var(--sand);
+  color: var(--muted);
+}
+
+.btn-ghost:disabled {
+  color: #9a9a9a;
 }
 
 .product-list {

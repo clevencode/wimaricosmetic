@@ -473,12 +473,35 @@
             <div class="create-top">
               <div class="create-top__inner">
                 <div class="create-top__row">
-                  <button type="button" class="create-top__back" @click="createBack()" aria-label="Voltar para a lista">
-                    <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8L10 12L14 16" /></svg>
+                  <button type="button" class="create-top__back" @click="createBack()" aria-label="Voltar para a lista de produtos">
+                    <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6L5 12L11 18" /></svg>
+                    <span>Produtos</span>
                   </button>
-                  <div x-show="isEditing" class="create-top__tools">
-                    <button type="button" class="create-top__tool" @click="duplicateCurrentProduct()">Duplicar</button>
-                    <button type="button" class="create-top__remove" @click="deleteCurrentProduct()">Remover</button>
+                  <div x-show="isEditing" class="create-top__menu" @click.outside="formMenuOpen = false" @keydown.escape.window="formMenuOpen = false">
+                    <button
+                      type="button"
+                      class="create-top__more"
+                      @click="formMenuOpen = !formMenuOpen"
+                      aria-haspopup="menu"
+                      :aria-expanded="String(formMenuOpen)"
+                    >
+                      <span>Mais opções</span>
+                      <svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10L12 15L17 10" /></svg>
+                    </button>
+                    <div x-show="formMenuOpen" x-transition.opacity.duration.100ms class="filter-menu action-menu" role="menu" x-cloak>
+                      <button type="button" class="filter-menu__item" role="menuitem" @click="formMenuOpen = false; duplicateCurrentProduct()">
+                        Duplicar produto
+                        <span class="action-menu__hint">Cria uma cópia como rascunho</span>
+                      </button>
+                      <button x-show="isEditingPublished" type="button" class="filter-menu__item" role="menuitem" @click="formMenuOpen = false; saveCreateDraft()">
+                        Tirar da vitrine
+                        <span class="action-menu__hint">Vira rascunho; publique de novo quando quiser</span>
+                      </button>
+                      <button type="button" class="filter-menu__item action-menu__danger" role="menuitem" @click="formMenuOpen = false; deleteCurrentProduct()">
+                        Remover produto
+                        <span class="action-menu__hint">Apaga o produto e as fotos</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <h2 class="create-top__title" x-text="formTitle"></h2>
@@ -830,7 +853,7 @@
 
             <div class="create-footer">
               <div class="create-footer__actions">
-                <button type="button" class="btn btn-ghost create-footer__draft" @click="saveCreateDraft()" :disabled="formBusy" x-text="formDraftLabel"></button>
+                <button x-show="!isEditingPublished" type="button" class="btn btn-ghost create-footer__draft" @click="saveCreateDraft()" :disabled="formBusy">Salvar rascunho</button>
                 <button
                   type="button"
                   class="btn btn-primary create-footer__primary"

@@ -101,6 +101,7 @@ document.addEventListener('alpine:init', () => {
 
     editingId: null,
     editingWasDraft: true,
+    formMenuOpen: false,
 
     // Formulário de produto (criar + editar)
     createForm: null,
@@ -779,11 +780,8 @@ document.addEventListener('alpine:init', () => {
 
     get formPrimaryLabel() {
       if (this.formBusy) return 'Salvando…';
-      return this.isEditingPublished ? 'Salvar alterações' : 'Publicar produto';
-    },
-
-    get formDraftLabel() {
-      return this.isEditingPublished ? 'Mover para rascunho' : 'Salvar rascunho';
+      if (!this.isEditingPublished) return 'Publicar produto';
+      return this.isFormDirty ? 'Salvar alterações' : 'Nenhuma alteração';
     },
 
     get formStatusLabel() {
@@ -911,6 +909,7 @@ document.addEventListener('alpine:init', () => {
     startForm(form, { editingId = null, wasDraft = true } = {}) {
       this.editingId = editingId;
       this.editingWasDraft = wasDraft;
+      this.formMenuOpen = false;
       this.createForm = form;
       // Sem a opção "sob consulta", produto antigo sem preço passa a pedir um valor.
       this.priceOnRequest = this.allowPriceOnRequest && editingId ? form.price === null : false;
@@ -1268,16 +1267,16 @@ document.addEventListener('alpine:init', () => {
       if (!this.validateForm(false)) return;
       if (this.isEditingPublished) {
         const ok = await this.askConfirm({
-          title: 'Mover para rascunho',
-          message: 'O produto sai da vitrine até ser publicado de novo. Continuar?',
-          confirmLabel: 'Mover para rascunho',
+          title: 'Tirar da vitrine?',
+          message: 'O produto vira rascunho e some da vitrine até ser publicado de novo.',
+          confirmLabel: 'Tirar da vitrine',
         });
         if (!ok) return;
       }
       const wasPublished = this.isEditingPublished;
       if (!(await this.commitFormProduct(this.buildCreateProduct(true)))) return;
       this.closeCreate();
-      this.showFeedback(wasPublished ? 'Produto movido para rascunho' : 'Rascunho salvo');
+      this.showFeedback(wasPublished ? 'Produto tirado da vitrine (rascunho)' : 'Rascunho salvo');
     },
 
     async publishCreate() {
@@ -1302,7 +1301,7 @@ document.addEventListener('alpine:init', () => {
       const name = (this.createForm?.name || '').trim() || 'este produto';
       const ok = await this.askConfirm({
         title: 'Remover produto',
-        message: `Remover “${name}” do catálogo e apagar as fotos? Esta ação não pode ser desfeita. Para só tirar da vitrine, use “Mover para rascunho”.`,
+        message: `Remover “${name}” do catálogo e apagar as fotos? Esta ação não pode ser desfeita. Para só esconder, use “Tirar da vitrine”.`,
         confirmLabel: 'Remover',
         danger: true,
       });

@@ -84,15 +84,42 @@
         <!-- Confirmar e-mail -->
         <div x-show="authScreen === 'verify'" class="login-card__form" x-cloak>
           <h1 class="login-card__title">Confirme seu e-mail</h1>
-          <p class="login-card__hint">
+          <!-- Enviando (automático ao chegar) -->
+          <p x-show="!verifySent && authBusy" class="login-card__hint">
+            Enviando um link de confirmação para
+            <strong class="text-brand-ink" x-text="pendingUser?.email || ''"></strong>…
+          </p>
+
+          <!-- Enviado: próximo passo é abrir o e-mail -->
+          <template x-if="verifySent">
+            <div>
+              <p class="login-card__hint">
+                Enviamos um link para <strong class="text-brand-ink" x-text="pendingUser?.email || ''"></strong>.
+                É só uma vez, no primeiro acesso.
+              </p>
+              <ol class="verify-steps">
+                <li>Abra o e-mail (confira também o spam).</li>
+                <li>Clique no link de confirmação.</li>
+                <li>Volte aqui e toque em <strong>Já confirmei</strong>.</li>
+              </ol>
+            </div>
+          </template>
+
+          <!-- Falhou o envio automático -->
+          <p x-show="!verifySent && !authBusy" class="login-card__hint">
             Antes do primeiro acesso, confirme o e-mail
             <strong class="text-brand-ink" x-text="pendingUser?.email || ''"></strong>.
-            Envie o link, abra o e-mail e clique em confirmar.
           </p>
+
           <p x-show="authError" class="login-card__error" role="alert" x-text="authError"></p>
-          <p x-show="authNotice" class="login-card__notice" role="status" x-text="authNotice"></p>
-          <button type="button" class="btn btn-primary login-card__submit" @click="checkVerification()" :disabled="authBusy">Já confirmei</button>
-          <button type="button" class="btn btn-ghost login-card__submit" @click="resendVerification()" :disabled="authBusy || verifyCooldown > 0" x-text="verifyCooldown > 0 ? `Reenviar em ${verifyCooldown}s` : 'Enviar link de confirmação'"></button>
+
+          <template x-if="verifySent">
+            <div class="flex flex-col">
+              <button type="button" class="btn btn-primary login-card__submit" @click="checkVerification()" :disabled="authBusy" x-text="authBusy ? 'Verificando…' : 'Já confirmei'"></button>
+              <button type="button" class="btn btn-ghost login-card__submit" @click="resendVerification()" :disabled="authBusy || verifyCooldown > 0" x-text="verifyCooldown > 0 ? `Reenviar link em ${verifyCooldown}s` : 'Reenviar link'"></button>
+            </div>
+          </template>
+          <button x-show="!verifySent" type="button" class="btn btn-primary login-card__submit" @click="resendVerification()" :disabled="authBusy" x-text="authBusy ? 'Enviando…' : 'Enviar link de confirmação'"></button>
           <button type="button" class="link-btn login-card__link" @click="useAnotherAccount()">Usar outra conta</button>
         </div>
       </div>

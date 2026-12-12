@@ -74,6 +74,7 @@ document.addEventListener('alpine:init', () => {
     showPassword: false,
     pendingUser: null,
     verifyCooldown: 0,
+    verifySent: false,
     verifyTimer: null,
     previewMode: false,
     previewAllowed: PREVIEW_ALLOWED,
@@ -200,6 +201,7 @@ document.addEventListener('alpine:init', () => {
         this.pendingUser = user;
         this.authScreen = 'verify';
         this.loading = false;
+        this.autoSendVerification(user);
         return;
       }
       this.pendingUser = null;
@@ -313,8 +315,8 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
-    startVerifyCooldown() {
-      this.verifyCooldown = VERIFY_RESEND_COOLDOWN_S;
+    startVerifyCooldown(seconds = VERIFY_RESEND_COOLDOWN_S) {
+      this.verifyCooldown = seconds;
       clearInterval(this.verifyTimer);
       this.verifyTimer = setInterval(() => {
         this.verifyCooldown -= 1;
@@ -322,17 +324,50 @@ document.addEventListener('alpine:init', () => {
       }, 1000);
     },
 
+    verifySentKey(user) {
+      return `wimari_verify_sent_${user?.uid || ''}`;
+    },
+
+    /**
+     * Ao chegar na tela, envia o link sozinho — uma vez por intervalo, mesmo
+     * recarregando a página (evita e-mails repetidos e o limite do Firebase).
+     */
+    async autoSendVerification(user) {
+      let last = 0;
+      try {
+        last = Number(sessionStorage.getItem(this.verifySentKey(user))) || 0;
+      } catch {
+        /* sem sessionStorage: envia na mesma */
+      }
+      const elapsed = Math.floor((Date.now() - last) / 1000);
+      if (last && elapsed < VERIFY_RESEND_COOLDOWN_S) {
+        this.verifySent = true;
+        this.startVerifyCooldown(VERIFY_RESEND_COOLDOWN_S - elapsed);
+        return;
+      }
+      await this.resendVerification();
+    },
+
     async resendVerification() {
-      if (this.verifyCooldown > 0) return;
+      if (this.verifyCooldown > 0 || this.authBusy) return;
       this.authError = '';
       this.authNotice = '';
       this.authBusy = true;
       try {
         await window.AdminAuth.sendEmailVerification();
-        this.authNotice = 'Link enviado. Abra o e-mail, confirme e volte aqui.';
+        this.verifySent = true;
+        try {
+          sessionStorage.setItem(this.verifySentKey(this.pendingUser), String(Date.now()));
+        } catch {
+          /* ignora */
+        }
         this.startVerifyCooldown();
       } catch (err) {
-        this.authError = this.authErrorMessage(err);
+        const code = extractAuthCode(err);
+        this.authError =
+          code && AUTH_ERROR_MESSAGES[code]
+            ? AUTH_ERROR_MESSAGES[code]
+            : 'Não foi possível enviar o link. Tente de novo em instantes.';
       } finally {
         this.authBusy = false;
       }
@@ -357,6 +392,7 @@ document.addEventListener('alpine:init', () => {
     },
 
     async useAnotherAccount() {
+      this.verifySent = false;
       await window.AdminAuth.signOut();
       this.setAuthScreen('login');
     },

@@ -489,7 +489,9 @@
                 <ul class="checklist" aria-label="Itens para publicar">
                   <template x-for="item in publishChecklist" :key="item.key">
                     <li class="checklist__item" :class="item.done && 'checklist__item--done'">
-                      <span class="checklist__mark" aria-hidden="true" x-text="item.done ? '✓' : ''"></span>
+                      <span class="checklist__mark" aria-hidden="true">
+                        <svg x-show="item.done" class="icon checklist__check" viewBox="0 0 24 24"><path d="M5 12.5L10 17.5L19 7" /></svg>
+                      </span>
                       <span x-text="item.label"></span>
                       <span class="sr-only" x-text="item.done ? '(pronto)' : '(pendente)'"></span>
                     </li>

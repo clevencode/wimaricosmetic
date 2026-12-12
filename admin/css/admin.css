@@ -1347,22 +1347,24 @@ body.admin-shell {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1rem;
-  height: 1rem;
-  border-radius: 999px;
-  border: 1.5px solid #bdbdbd;
-  font-size: 0.6rem;
-  font-weight: 800;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1px solid #bdbdbd;
+  border-radius: 2px;
+}
+
+.checklist__check {
+  width: 0.9rem;
+  height: 0.9rem;
 }
 
 .checklist__item--done {
-  color: var(--status-ok-fg);
+  color: var(--ink);
 }
 
+/* Feito = só o traço do check, sem caixa nem preenchimento */
 .checklist__item--done .checklist__mark {
-  border-color: var(--status-ok-fg);
-  background: var(--status-ok-fg);
-  color: #fff;
+  border-color: transparent;
 }
 
 .checklist__count {

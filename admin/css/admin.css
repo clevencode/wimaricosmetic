@@ -1205,6 +1205,21 @@ body.admin-shell {
   font-weight: 700;
 }
 
+.account-card__forgot {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.account-card__forgot .link-btn {
+  font-size: 0.8rem;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .pw-rules {
   display: flex;
   flex-wrap: wrap;

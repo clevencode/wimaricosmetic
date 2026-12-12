@@ -86,6 +86,7 @@ document.addEventListener('alpine:init', () => {
     pwNew: '',
     pwConfirm: '',
     pwBusy: false,
+    pwOpen: false,
     pwError: '',
     resetLinkBusy: false,
 
@@ -461,6 +462,7 @@ document.addEventListener('alpine:init', () => {
         this.pwCurrent = '';
         this.pwNew = '';
         this.pwConfirm = '';
+        this.pwOpen = false;
         this.showFeedback('Senha alterada');
       } catch (err) {
         const code = extractAuthCode(err);
@@ -470,6 +472,19 @@ document.addEventListener('alpine:init', () => {
       } finally {
         this.pwBusy = false;
       }
+    },
+
+    openPasswordForm() {
+      this.pwOpen = true;
+      this.$nextTick(() => document.getElementById('pw-current')?.focus());
+    },
+
+    closePasswordForm() {
+      this.pwOpen = false;
+      this.pwCurrent = '';
+      this.pwNew = '';
+      this.pwConfirm = '';
+      this.pwError = '';
     },
 
     async sendOwnResetLink() {
@@ -535,6 +550,7 @@ document.addEventListener('alpine:init', () => {
     },
 
     setNav(tab) {
+      if (tab !== 'profile' && this.pwOpen) this.closePasswordForm();
       if (tab === 'products') this.goProducts();
       else if (tab === 'profile') this.navTab = 'profile';
       else this.goHome();

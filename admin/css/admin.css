@@ -1894,3 +1894,10 @@ body.admin-shell {
     grid-column: auto;
   }
 }
+
+/* Ícones sóbrios no admin: traço fino, pontas e cantos retos */
+.admin-shell .icon {
+  stroke-width: 1.5;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}

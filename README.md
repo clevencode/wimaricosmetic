@@ -71,7 +71,7 @@ HTML5 + Tailwind CSS (CDN) + Alpine.js + Firebase (Auth, Firestore) + Cloudflare
 Padronizados em [`css/icons.css`](css/icons.css):
 
 - Classe base `.icon` — outline 24×24, `stroke-width: 2`, caps arredondados
-- Admin: glifos [coolicons](https://coolicons.cool) **line/round** (inline SVG)
+- Admin: glifos geométricos inline, traço 1.5 com pontas/cantos retos (override em `admin/css/admin.css`)
 - Tamanhos: `.icon--sm` · `.icon--md` · `.icon--lg` · `.icon--xl`
 - Exceção de marca: `.icon--brand` (WhatsApp filled)
 

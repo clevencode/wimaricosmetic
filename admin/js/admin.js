@@ -248,14 +248,21 @@ document.addEventListener('alpine:init', () => {
 
     /** Só contas listadas em admins/{e-mail} entram; as outras saem na hora. */
     async confirmStoreAdmin() {
+      const user = window.AdminAuth.currentUser();
+      const email = String(user?.email || '').toLowerCase() || 'desta conta';
       let allowed = false;
-      let message =
-        'Este e-mail não tem convite para o admin da loja. Fale com o responsável pelo site para liberar o acesso.';
+      // Sem convite: não existe o documento admins/{e-mail} no Firestore.
+      let message = `O e-mail ${email} não tem convite para o admin da loja. Peça ao responsável pelo site para liberar este e-mail.`;
       try {
         allowed = await window.AdminAuth.isStoreAdmin();
       } catch (err) {
         console.warn('[admin] Falha ao verificar acesso', err);
-        if (err?.code !== 'permission-denied') {
+        if (err?.code === 'permission-denied') {
+          // As regras só deixam ler o convite com o e-mail confirmado.
+          message = user?.emailVerified
+            ? `Não foi possível conferir o convite de ${email}. Saia, entre de novo e tente outra vez.`
+            : `O e-mail ${email} ainda não foi confirmado. Entre de novo para receber o link de confirmação.`;
+        } else {
           message = 'Não foi possível verificar o acesso. Confira a internet e tente de novo.';
         }
       }

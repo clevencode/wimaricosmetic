@@ -43,6 +43,7 @@
     <script defer src="js/auth.js"></script>
     <script defer src="js/optimize-image.js"></script>
     <script defer src="js/image-store.js"></script>
+    <script defer src="js/gallery.js"></script>
     <script defer src="js/admin.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
   </head>
@@ -580,12 +581,12 @@
                     </div>
                   </template>
 
-                  <label x-show="photoSlotsLeft > 0" class="photo-add">
+                  <button x-show="photoSlotsLeft > 0" type="button" class="photo-add" @click="openPhotoPicker()">
                     <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18M12 6V18" /></svg>
                     <span>Adicionar fotos</span>
                     <span class="photo-add__hint">ou arraste aqui</span>
-                    <input type="file" class="sr-only" accept="image/*" multiple @change="onPhotoFilesSelected($event)" />
-                  </label>
+                  </button>
+                  <input x-ref="photoInput" type="file" class="sr-only" accept="image/*" multiple tabindex="-1" aria-hidden="true" @change="onPhotoFilesSelected($event)" />
                 </div>
                 <p x-show="formErrors.photos" class="field-error" x-text="formErrors.photos"></p>
               </section>
@@ -918,6 +919,108 @@
       :class="view === 'create' ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'"
       x-text="feedback"
     ></div>
+
+    <!-- Galeria com pastas (computador) — portada do PhotoGrid -->
+    <div
+      x-show="gallery.open"
+      x-cloak
+      class="gallery-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="gallery-title"
+      @keydown.escape.window="gallery.open && closeGallery()"
+    >
+      <div class="gallery-overlay__backdrop" @click="closeGallery()"></div>
+      <div class="gallery">
+        <header class="gallery__head">
+          <div class="gallery__titles">
+            <h2 id="gallery-title" class="gallery__title">Escolher fotos</h2>
+            <p x-show="gallery.phase === 'ready'" class="gallery__subtitle">
+              Pasta <strong x-text="gallery.label"></strong>
+              · <button type="button" class="link-btn" @click="changeGalleryFolder()">Trocar pasta</button>
+            </p>
+          </div>
+          <select
+            x-show="gallery.phase === 'ready'"
+            class="admin-field gallery__albums"
+            aria-label="Pasta"
+            :value="gallery.albumId"
+            @change="selectGalleryAlbum($event.target.value)"
+          >
+            <template x-for="album in gallery.albums" :key="album.id">
+              <option :value="album.id" :selected="album.id === gallery.albumId" x-text="`${album.name} (${album.count})`"></option>
+            </template>
+          </select>
+          <button type="button" class="gallery__close" @click="closeGallery()" aria-label="Fechar">
+            <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" /></svg>
+          </button>
+        </header>
+
+        <div class="gallery__body">
+          <p x-show="gallery.phase === 'loading' || gallery.busy" class="gallery__state" x-text="gallery.busy || 'Abrindo a pasta…'"></p>
+
+          <div x-show="gallery.phase === 'connect' && !gallery.busy" class="gallery__state">
+            <p class="gallery__state-title">Ligue a pasta das fotos dos produtos</p>
+            <p class="gallery__state-text">
+              Escolha a pasta do computador onde ficam as fotos. As subpastas aparecem como álbuns.
+              <span x-show="window.WimariGallery?.canLinkFolder">O navegador lembra dela na próxima vez.</span>
+            </p>
+            <button type="button" class="btn btn-primary mt-4" @click="chooseGalleryFolder()">Escolher pasta</button>
+            <button type="button" class="link-btn mt-3" @click="pickLooseFiles()">Escolher arquivos soltos</button>
+          </div>
+
+          <div x-show="gallery.phase === 'permission' && !gallery.busy" class="gallery__state">
+            <p class="gallery__state-title">Permitir acesso à pasta</p>
+            <p class="gallery__state-text">
+              O navegador pede autorização para ler
+              <strong x-text="gallery.folderName || 'a pasta ligada'"></strong> de novo.
+            </p>
+            <button type="button" class="btn btn-primary mt-4" @click="allowGalleryFolder()">Permitir</button>
+            <button type="button" class="link-btn mt-3" @click="changeGalleryFolder()">Usar outra pasta</button>
+          </div>
+
+          <div x-show="gallery.phase === 'ready' && !gallery.busy" x-ref="galleryGrid" class="gallery__grid-wrap">
+            <p x-show="!gallery.ids.length" class="gallery__state-text p-6">Nenhuma foto nesta pasta.</p>
+            <div class="gallery__grid">
+              <template x-for="id in galleryVisibleIds" :key="gallery.albumId + '|' + id">
+                <button
+                  type="button"
+                  class="gallery__cell"
+                  :class="{ 'gallery__cell--picked': galleryPickIndex(id) >= 0, 'gallery__cell--failed': gallery.failed[id] }"
+                  :aria-pressed="String(galleryPickIndex(id) >= 0)"
+                  :aria-label="id.split('/').pop()"
+                  :title="id.split('/').pop()"
+                  x-init="observeGalleryThumb($el, id)"
+                  @click="toggleGalleryPick(id)"
+                >
+                  <img x-show="gallery.thumbs[id]" :src="gallery.thumbs[id] || ''" alt="" draggable="false" decoding="async" />
+                  <span x-show="galleryPickIndex(id) >= 0" class="gallery__badge" x-text="galleryPickIndex(id) + 1"></span>
+                </button>
+              </template>
+            </div>
+            <button x-show="gallery.shown < gallery.ids.length" type="button" class="btn btn-ghost gallery__more" @click="galleryShowMore()">
+              Mostrar mais fotos
+            </button>
+          </div>
+        </div>
+
+        <footer class="gallery__foot">
+          <p class="gallery__count">
+            <span x-show="!gallery.notice" x-text="`${gallery.picked.length} de ${photoSlotsLeft} selecionada(s)`"></span>
+            <span x-show="gallery.notice" class="gallery__notice" role="status" x-text="gallery.notice"></span>
+          </p>
+          <button type="button" class="btn btn-ghost" @click="closeGallery()">Cancelar</button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="!gallery.picked.length || Boolean(gallery.busy)"
+            @click="confirmGallery()"
+            x-text="gallery.picked.length ? `Adicionar ${gallery.picked.length} foto(s)` : 'Adicionar fotos'"
+          ></button>
+        </footer>
+        <input x-ref="galleryFolderInput" type="file" class="sr-only" webkitdirectory multiple tabindex="-1" aria-hidden="true" @change="onGalleryFolderInput($event)" />
+      </div>
+    </div>
 
     <div
       x-show="confirmDialog"

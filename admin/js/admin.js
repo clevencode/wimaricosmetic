@@ -3,6 +3,12 @@ const MAX_PHOTOS = 5;
 const FORM_FIELD_ORDER = ['photos', 'name', 'ref', 'description', 'price', 'cost'];
 
 const MIN_PASSWORD_LENGTH = 8;
+
+/** Galeria com pastas (computador): miniaturas de ~256 px, 120 por página. */
+const GALLERY_THUMB = 256;
+const GALLERY_PAGE = 120;
+// Fonte da galeria fora do estado Alpine (não precisa de ser reativa).
+let gallerySource = null;
 const LAST_EMAIL_KEY = 'wimari_admin_email';
 const VERIFY_RESEND_COOLDOWN_S = 60;
 
@@ -117,6 +123,22 @@ document.addEventListener('alpine:init', () => {
     photoJobs: [],
     photoQueueRunning: false,
     photoDropActive: false,
+    // Galeria com pastas (só computador)
+    gallery: {
+      open: false,
+      phase: 'loading', // loading | connect | permission | ready
+      label: '',
+      folderName: '',
+      albums: [],
+      albumId: '__all__',
+      ids: [],
+      shown: GALLERY_PAGE,
+      picked: [],
+      thumbs: {},
+      failed: {},
+      busy: '',
+      notice: '',
+    },
     dragIndex: null,
     activeOptions: window.CatalogStore?.ACTIVE_OPTIONS || [],
     showHighlights: window.VITRINE_CONFIG?.features?.productHighlights === true,
@@ -1073,6 +1095,183 @@ document.addEventListener('alpine:init', () => {
         return;
       }
       this.addPhotoFiles(Array.from(event.dataTransfer?.files || []));
+    },
+
+    /** Computador: galeria com pastas. Celular/tablet: seletor padrão do aparelho. */
+    openPhotoPicker() {
+      if (this.photoSlotsLeft <= 0) return;
+      if (!window.WimariGallery?.isDesktop()) {
+        this.$refs.photoInput?.click();
+        return;
+      }
+      this.openGallery();
+    },
+
+    async openGallery() {
+      const G = window.WimariGallery;
+      Object.assign(this.gallery, { open: true, phase: 'loading', picked: [], notice: '', busy: '' });
+      try {
+        // Ainda dentro do clique: pode pedir de novo a permissão da pasta ligada.
+        const r = await G.reopenLinkedFolder(true).catch(() => 'needs-permission');
+        if (r === 'needs-permission') {
+          this.gallery.folderName = (await G.linkedFolderName()) || '';
+          this.gallery.phase = 'permission';
+        } else if (r) {
+          await this.adoptGallery(r);
+        } else if (G.rememberedFolder()) {
+          await this.adoptGallery(G.rememberedFolder());
+        } else {
+          this.gallery.phase = 'connect';
+        }
+      } catch (err) {
+        this.gallery.notice = err?.message || 'Não foi possível abrir a pasta.';
+        this.gallery.phase = 'connect';
+      }
+    },
+
+    async adoptGallery(source) {
+      if (gallerySource && gallerySource !== source) gallerySource.dispose();
+      gallerySource = source;
+      this.gallery.label = source.label;
+      this.gallery.thumbs = {};
+      this.gallery.failed = {};
+      this.gallery.picked = [];
+      this.gallery.albums = await source.albums();
+      await this.selectGalleryAlbum(window.WimariGallery.ALL_ID);
+      this.gallery.phase = 'ready';
+    },
+
+    async selectGalleryAlbum(albumId) {
+      if (!gallerySource) return;
+      this.gallery.albumId = albumId;
+      this.gallery.shown = GALLERY_PAGE;
+      this.gallery.ids = await gallerySource.items(albumId);
+      this.$nextTick(() => this.$refs.galleryGrid?.scrollTo?.({ top: 0 }));
+    },
+
+    get galleryVisibleIds() {
+      return this.gallery.ids.slice(0, this.gallery.shown);
+    },
+
+    galleryShowMore() {
+      if (this.gallery.shown < this.gallery.ids.length) this.gallery.shown += GALLERY_PAGE;
+    },
+
+    /** Miniatura só é pedida quando a célula entra no ecrã. */
+    observeGalleryThumb(el, id) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          io.disconnect();
+          if (this.gallery.thumbs[id] || !gallerySource) return;
+          gallerySource.thumb(id, GALLERY_THUMB).then(
+            (url) => {
+              this.gallery.thumbs[id] = url;
+            },
+            () => {
+              this.gallery.failed[id] = true;
+            }
+          );
+        },
+        { root: this.$refs.galleryGrid || null, rootMargin: '300px' }
+      );
+      io.observe(el);
+    },
+
+    galleryPickIndex(id) {
+      return this.gallery.picked.indexOf(id);
+    },
+
+    toggleGalleryPick(id) {
+      const i = this.gallery.picked.indexOf(id);
+      if (i >= 0) {
+        this.gallery.picked.splice(i, 1);
+        return;
+      }
+      const room = this.photoSlotsLeft;
+      if (this.gallery.picked.length >= room) {
+        this.gallery.notice = `Só cabem mais ${room} foto(s) neste produto (limite de ${MAX_PHOTOS}).`;
+        return;
+      }
+      this.gallery.notice = '';
+      this.gallery.picked.push(id);
+    },
+
+    async confirmGallery() {
+      if (!gallerySource || !this.gallery.picked.length) return;
+      this.gallery.busy = 'Preparando fotos…';
+      try {
+        const files = await Promise.all(this.gallery.picked.map((id) => gallerySource.file(id)));
+        this.closeGallery();
+        this.addPhotoFiles(files);
+      } catch (err) {
+        this.gallery.notice = err?.message || 'Não foi possível ler as fotos.';
+      } finally {
+        this.gallery.busy = '';
+      }
+    },
+
+    /** Ligar uma pasta: Chrome/Edge lembram dela; outros navegadores só nesta sessão. */
+    async chooseGalleryFolder() {
+      const G = window.WimariGallery;
+      if (!G.canLinkFolder) {
+        this.$refs.galleryFolderInput?.click();
+        return;
+      }
+      this.gallery.busy = 'Lendo a pasta…';
+      try {
+        const source = await G.linkFolder();
+        if (source) await this.adoptGallery(source);
+      } catch (err) {
+        this.gallery.notice = err?.message || 'Não foi possível ler a pasta.';
+      } finally {
+        this.gallery.busy = '';
+      }
+    },
+
+    async allowGalleryFolder() {
+      this.gallery.busy = 'Lendo a pasta…';
+      try {
+        const r = await window.WimariGallery.reopenLinkedFolder(true);
+        if (r && r !== 'needs-permission') await this.adoptGallery(r);
+        else this.gallery.phase = 'connect';
+      } catch {
+        this.gallery.phase = 'connect';
+      } finally {
+        this.gallery.busy = '';
+      }
+    },
+
+    async onGalleryFolderInput(event) {
+      const files = Array.from(event.target?.files || []);
+      event.target.value = '';
+      const source = window.WimariGallery.folderFromFiles(files);
+      if (!source) {
+        this.gallery.notice = 'Nenhuma foto encontrada nesta pasta.';
+        return;
+      }
+      await this.adoptGallery(source);
+    },
+
+    async changeGalleryFolder() {
+      await window.WimariGallery.forgetFolder();
+      this.chooseGalleryFolder();
+    },
+
+    /** Arquivos soltos pelo seletor do sistema (alternativa à pasta). */
+    pickLooseFiles() {
+      this.closeGallery();
+      this.$refs.photoInput?.click();
+    },
+
+    closeGallery() {
+      this.gallery.open = false;
+      this.gallery.picked = [];
+      this.gallery.notice = '';
+    },
+
+    get galleryAlbumName() {
+      return this.gallery.albums.find((a) => a.id === this.gallery.albumId)?.name || '';
     },
 
     onPhotoFilesSelected(event) {

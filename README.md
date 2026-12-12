@@ -64,6 +64,7 @@ Persistência só no Firebase. Vitrine lê Firestore (fallback de leitura: seed 
 - Deep link `#produto/{id}`
 - Empty state com “Limpar filtros”
 - Painel admin com Auth Firebase + CRUD sincronizado (Firestore)
+- Fotos do produto: no computador, galeria com pastas (portada do PhotoGrid — `admin/js/gallery.js`; pasta ligada fica lembrada no Chrome/Edge); no celular, seletor padrão do aparelho
 
 ## Stack
 

@@ -7,6 +7,7 @@ document.addEventListener('alpine:init', () => {
     loading: true,
     error: null,
     products: [],
+    showHighlights: window.VITRINE_CONFIG?.features?.productHighlights === true,
     categories: [],
     dataSource: 'seed',
     previewMode: false,

@@ -668,7 +668,7 @@
                   <p x-show="formErrors.description" class="field-error" x-text="formErrors.description"></p>
                 </div>
 
-                <div class="field">
+                <div x-show="showHighlights" class="field">
                   <p class="admin-label">Destaques</p>
                   <div class="cat-pills">
                     <template x-for="opt in activeOptions" :key="opt">

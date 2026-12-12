@@ -118,6 +118,7 @@ document.addEventListener('alpine:init', () => {
     photoDropActive: false,
     dragIndex: null,
     activeOptions: window.CatalogStore?.ACTIVE_OPTIONS || [],
+    showHighlights: window.VITRINE_CONFIG?.features?.productHighlights === true,
     badgeOptions: ['Novo', 'Mais vendido', 'Promoção', 'Sob encomenda', 'Edição limitada'],
 
     async init() {

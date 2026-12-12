@@ -12,5 +12,13 @@ window.VITRINE_CONFIG = {
   features: {
     /** Destaques (Vegano, Vitamina C…) — campo `actives` */
     productHighlights: false,
+    /** Composição / ativos */
+    productComposition: false,
+    /** Ficha técnica (linhas extras de detalhe, ex.: textura) */
+    productSpecs: false,
+    /** Preço de custo e margem estimada (só no admin) */
+    costPrice: false,
+    /** Opção "Preço sob consulta" — desligado: preço de venda é obrigatório */
+    priceOnRequest: false,
   },
 };

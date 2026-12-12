@@ -689,12 +689,12 @@
                   <textarea id="field-usage" rows="2" maxlength="300" class="admin-field resize-y" placeholder="Ex.: Manhã e noite, após a limpeza." x-model="createForm.usage"></textarea>
                 </div>
 
-                <div class="field">
+                <div x-show="showComposition" class="field">
                   <label class="admin-label" for="field-composition">Composição / ativos</label>
                   <textarea id="field-composition" rows="2" maxlength="400" class="admin-field resize-y" placeholder="Ex.: Vitamina C 10%, ácido hialurônico." x-model="createForm.composition"></textarea>
                 </div>
 
-                <div class="field">
+                <div x-show="showSpecs" class="field">
                   <p class="admin-label">Ficha técnica</p>
                   <div class="space-y-2">
                     <template x-for="(spec, i) in createForm.extraSpecs" :key="i">
@@ -715,7 +715,7 @@
               <!-- Preço -->
               <section class="form-card" aria-labelledby="sec-price">
                 <h3 id="sec-price" class="form-card__title">Preço</h3>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3" :class="showCost ? 'grid-cols-2' : 'grid-cols-1'">
                   <div class="field">
                     <label class="admin-label" for="field-price">Preço de venda <span x-show="!priceOnRequest" class="req" aria-hidden="true">*</span></label>
                     <div class="money-field" :class="{ 'money-field--error': formErrors.price, 'money-field--disabled': priceOnRequest }">
@@ -734,7 +734,7 @@
                       />
                     </div>
                   </div>
-                  <div class="field">
+                  <div x-show="showCost" class="field">
                     <label class="admin-label" for="field-cost">Preço de custo</label>
                     <div class="money-field" :class="formErrors.cost && 'money-field--error'">
                       <span class="money-field__prefix" aria-hidden="true">R$</span>
@@ -754,7 +754,7 @@
                 </div>
                 <p x-show="formErrors.price" class="field-error" x-text="formErrors.price"></p>
                 <p x-show="formErrors.cost" class="field-error" x-text="formErrors.cost"></p>
-                <label class="check-row">
+                <label x-show="allowPriceOnRequest" class="check-row">
                   <input type="checkbox" :checked="priceOnRequest" @change="togglePriceOnRequest()" />
                   <span>Preço sob consulta (a vitrine mostra “Sob consulta”)</span>
                 </label>

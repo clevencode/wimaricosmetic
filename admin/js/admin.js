@@ -119,6 +119,10 @@ document.addEventListener('alpine:init', () => {
     dragIndex: null,
     activeOptions: window.CatalogStore?.ACTIVE_OPTIONS || [],
     showHighlights: window.VITRINE_CONFIG?.features?.productHighlights === true,
+    showComposition: window.VITRINE_CONFIG?.features?.productComposition === true,
+    showSpecs: window.VITRINE_CONFIG?.features?.productSpecs === true,
+    showCost: window.VITRINE_CONFIG?.features?.costPrice === true,
+    allowPriceOnRequest: window.VITRINE_CONFIG?.features?.priceOnRequest === true,
     badgeOptions: ['Novo', 'Mais vendido', 'Promoção', 'Sob encomenda', 'Edição limitada'],
 
     async init() {
@@ -822,6 +826,7 @@ document.addEventListener('alpine:init', () => {
     },
 
     get formMargin() {
+      if (!this.showCost) return null;
       const price = this.priceOnRequest ? null : this.parseMoney(this.priceText);
       const cost = this.parseMoney(this.costText);
       if (price === null || cost === null || Number.isNaN(price) || Number.isNaN(cost) || price <= 0) return null;
@@ -906,7 +911,8 @@ document.addEventListener('alpine:init', () => {
       this.editingId = editingId;
       this.editingWasDraft = wasDraft;
       this.createForm = form;
-      this.priceOnRequest = editingId ? form.price === null : false;
+      // Sem a opção "sob consulta", produto antigo sem preço passa a pedir um valor.
+      this.priceOnRequest = this.allowPriceOnRequest && editingId ? form.price === null : false;
       this.priceText = this.formatMoneyText(form.price);
       this.costText = this.formatMoneyText(form.costPrice);
       this.skuManual = Boolean(editingId);
@@ -1026,6 +1032,7 @@ document.addEventListener('alpine:init', () => {
     },
 
     togglePriceOnRequest() {
+      if (!this.allowPriceOnRequest) return;
       this.priceOnRequest = !this.priceOnRequest;
       delete this.formErrors.price;
     },
@@ -1164,7 +1171,11 @@ document.addEventListener('alpine:init', () => {
         if (!String(f.name || '').trim()) errors.name = 'Informe o nome do produto.';
         if (!(f.images || []).length) errors.photos = 'Adicione pelo menos 1 foto.';
         if (!String(f.shortDescription || '').trim()) errors.description = 'Escreva uma descrição curta.';
-        if (!errors.price && !this.formPriceValid) errors.price = 'Informe o preço ou marque “Preço sob consulta”.';
+        if (!errors.price && !this.formPriceValid) {
+          errors.price = this.allowPriceOnRequest
+            ? 'Informe o preço ou marque “Preço sob consulta”.'
+            : 'Informe o preço de venda.';
+        }
       }
       this.formErrors = errors;
       const first = FORM_FIELD_ORDER.find((key) => errors[key]);
